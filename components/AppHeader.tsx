@@ -21,7 +21,7 @@ export function AppHeader({
       <div className="brand">
         <span className="brand-mark">文</span>
         <div>
-          <strong>句型教练</strong>
+          <strong>日句</strong>
           <small>{textbookTitle}</small>
         </div>
       </div>
