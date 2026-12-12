@@ -3,6 +3,7 @@ import { getAuthenticatedSupabase } from '@/lib/auth/request-supabase'
 import { nextReviewByVerdict, type ReviewVerdict } from '@/lib/review'
 import { recordAnswerWithMistakes } from '@/lib/learning/mistake-state-api.mjs'
 import { questionForId } from '@/lib/question-bank'
+import { sceneQuestion } from '@/lib/learning/scene-question'
 
 const BUILTIN_TEXTBOOK_ID = 'builtin-japanese-syntax'
 const textbookIdPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
   const hasClientRequestId = body.clientRequestId !== undefined
   if (
     !textbookIdPattern.test(textbookId) ||
-    !body.questionId ||
+    typeof body.questionId !== 'string' || !body.questionId ||
     !Number.isInteger(body.lessonId) ||
     typeof body.answer !== 'string' ||
     typeof body.correct !== 'boolean' ||
@@ -75,7 +76,12 @@ export async function POST(request: Request) {
   }
   // Enable only after the candidate database schema and both version-aware clients ship.
   if (process.env.MISTAKE_STATE_V1_ENABLED === '1') {
-    const question = questionForId(body.questionId)
+    let question
+    try {
+      question = body.questionId.startsWith('S') ? await sceneQuestion(body.questionId) : questionForId(body.questionId)
+    } catch {
+      return NextResponse.json({ error: 'Course release unavailable' }, { status: 503 })
+    }
     if (!question || question.lessonId !== body.lessonId) {
       return NextResponse.json({error: 'Unknown textbook question'}, {status: 400})
     }

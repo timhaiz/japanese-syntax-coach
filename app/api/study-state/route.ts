@@ -82,7 +82,8 @@ export async function GET(request: Request) {
   const authenticated = await getAuthenticatedSupabase(request)
   if ('response' in authenticated) return authenticated.response
   const {supabase, user} = authenticated
-  const legacyProgress = normalizeLegacyProgress(user.user_metadata?.learning_progress, textbookId)
+  const scenes = new URL(request.url).searchParams.get('course') === 'scenes'
+  const legacyProgress = scenes ? null : normalizeLegacyProgress(user.user_metadata?.learning_progress, textbookId)
   const legacyResponse = {
     legacyProgressAvailable: Boolean(legacyProgress),
     legacyProgress,
@@ -107,17 +108,25 @@ export async function GET(request: Request) {
     return NextResponse.json({error: 'Mistake state unavailable', code: 'mistake_state_unavailable'}, {status: 503})
   }
 
+  if (atomicMistakes.mistakeStates) {
+    atomicMistakes.mistakeStates = atomicMistakes.mistakeStates.filter(row =>
+      (row as { questionId: string }).questionId.startsWith('S') === scenes)
+  }
+  const reviewSnapshotAt = new Date()
   const load = async (scoped: boolean) => {
     const dueQuery = supabase
       .from('question_review_state')
-      .select('question_id')
-      .lte('next_review_at', new Date().toISOString())
+      .select('question_id,next_review_at')
       .order('next_review_at', { ascending: true })
-      .limit(500)
+      .limit(1000)
+    if (scenes) dueQuery.like('question_id', 'S%')
+    else dueQuery.not('question_id', 'like', 'S%')
     const completedQuery = supabase
       .from('lesson_progress')
       .select('lesson_id,answered_count,correct_count,completed_at')
       .order('lesson_id', { ascending: true })
+    if (scenes) completedQuery.gte('lesson_id', 101)
+    else completedQuery.lt('lesson_id', 101)
     const masteryQuery = supabase
       .from('knowledge_point_mastery')
       .select('knowledge_point,attempts,correct_attempts,mastery,last_answered_at')
@@ -128,6 +137,8 @@ export async function GET(request: Request) {
       .order('created_at', { ascending: false })
       .limit(500)
 
+    if (scenes) attemptsQuery.like('exercise_id', 'S%')
+    else attemptsQuery.not('exercise_id', 'like', 'S%')
     return Promise.all([
       scoped ? dueQuery.eq('textbook_id', textbookId) : dueQuery,
       scoped ? completedQuery.eq('textbook_id', textbookId) : completedQuery,
@@ -195,7 +206,14 @@ export async function GET(request: Request) {
     textbookId,
     textbookScopeAvailable,
     ...atomicMistakes,
-    dueQuestionIds: (due.data ?? []).map((item) => item.question_id),
+    dueQuestionIds: (due.data ?? [])
+      .filter((item) => Date.parse(item.next_review_at) <= reviewSnapshotAt.getTime())
+      .slice(0, 500)
+      .map((item) => item.question_id),
+    reviewSchedule: (due.data ?? []).map((item) => ({
+      questionId: item.question_id,
+      dueAt: item.next_review_at,
+    })),
     lessons,
     knowledgePoints: mastery.error ? [] : mastery.data ?? [],
     metrics: {
