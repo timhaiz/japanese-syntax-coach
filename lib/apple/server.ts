@@ -84,6 +84,14 @@ export async function updateMembershipFromAppleTransaction(
   if (!productAllowed) {
     return { updated: false, reason: 'unknown-product' }
   }
+  const configuredEnvironment = getEnvironment()
+  const txEnvironment = typeof transaction.environment === 'string' ? transaction.environment.trim() : ''
+  if (txEnvironment) {
+    const expectedEnvName = configuredEnvironment === Environment.SANDBOX ? 'Sandbox' : 'Production'
+    if (txEnvironment !== expectedEnvName) {
+      return { updated: false, reason: 'environment-mismatch' }
+    }
+  }
   const expiresAt = typeof transaction.expiresDate === 'number' && Number.isFinite(transaction.expiresDate)
     ? new Date(transaction.expiresDate).toISOString()
     : null
@@ -100,9 +108,9 @@ export async function updateMembershipFromAppleTransaction(
     : purchaseDate
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
-  const supabaseKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)?.trim()
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
   if (!url || !supabaseKey) {
-    throw new Error('Supabase client is not configured')
+    throw new Error('Supabase service role client is not configured')
   }
   const client = createClient(url, supabaseKey, {
     auth: { autoRefreshToken: false, persistSession: false },

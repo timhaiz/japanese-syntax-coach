@@ -1,5 +1,6 @@
 import {NextResponse} from 'next/server'
 import OpenAI, {APIConnectionTimeoutError} from 'openai'
+import { checkAiRateLimit, clampAiText } from '@/lib/ai-guard'
 import { getCurrentMembership } from '@/lib/membership-server'
 
 export const runtime = 'nodejs'
@@ -50,11 +51,22 @@ export async function POST(req:Request){
   if (!membership.configured && process.env.NODE_ENV === 'production') {
     return NextResponse.json({ error: '会员服务暂未配置，请稍后重试。' }, { status: 503 })
   }
+  const rate = checkAiRateLimit(membership.user?.id)
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { analysis: 'AI 分析请求过于频繁，请稍后重试。', source: 'fallback', reason: 'rate-limited' },
+      { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } },
+    )
+  }
   const body=await req.json().catch(()=>({})) as {prompt?:string;answer?:string;standardAnswer?:string;hint?:string}
+  const promptText = clampAiText(body.prompt)
+  const answerText = clampAiText(body.answer)
+  const standardText = clampAiText(body.standardAnswer)
+  const hintText = clampAiText(body.hint, 240)
   const key=process.env.OPENAI_API_KEY
   if(!key)return NextResponse.json({analysis:'AI 分析未配置：缺少 OPENAI_API_KEY。',source:'fallback',reason:'missing-api-key'})
   const userAgent=req.headers.get('user-agent')||undefined
-  const prompt=`日语记忆教练。只分析题目中的词和句型，不重新判分，不引入超纲语法。题目：${body.prompt||''}\n用户答案：${body.answer||''}\n标准答案：${body.standardAnswer||''}\n提示：${body.hint||''}\n只返回 JSON：{"analysis":"简体中文记忆法，80字以内","words":[{"word":"词","kana":"假名","meaning":"中文","memory":"记法"}],"pitfalls":["易错点"]}。words最多5个，pitfalls最多2个。`
+  const prompt=`日语记忆教练。只分析题目中的词和句型，不重新判分，不引入超纲语法。题目：${promptText}\n用户答案：${answerText}\n标准答案：${standardText}\n提示：${hintText}\n只返回 JSON：{"analysis":"简体中文记忆法，80字以内","words":[{"word":"词","kana":"假名","meaning":"中文","memory":"记法"}],"pitfalls":["易错点"]}。words最多5个，pitfalls最多2个。`
   try{
     const baseUrl=(process.env.OPENAI_BASE_URL||'https://api.openai.com/v1').replace(/\/$/,'')
     // Third-party compatible endpoints may need a few extra seconds on cold start.
