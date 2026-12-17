@@ -12,6 +12,9 @@ struct AccountView: View {
     @State private var isConfirmingDeletion = false
     @State private var isDeletingAccount = false
     @State private var deletionError: String?
+    @State private var reminderError: String?
+    @State private var updatingReminder = false
+    @Environment(\.openURL) private var openURL
 
     private var avatarInitial: String {
         guard let first = auth.userEmail?.trimmingCharacters(in: .whitespacesAndNewlines).first else {
@@ -26,7 +29,7 @@ struct AccountView: View {
 
     private var currentLessonText: String {
         if let lesson = learning.activeCurrentLesson() {
-            return "第 \(lesson.id) 课"
+            return "第 \(lesson.number) 课"
         }
         return "第 1 课"
     }
@@ -136,11 +139,39 @@ struct AccountView: View {
                 }
                 .homeCardStyle()
 
+                VStack(alignment: .leading, spacing: 12) {
+                    sectionHeader("学习设置")
+                    Stepper(
+                        "每日学习目标：\(learning.dailyPractice.goal) 题",
+                        value: Binding(get: { learning.dailyPractice.goal }, set: { learning.setDailyGoal($0) }),
+                        in: DailyPractice.goalRange
+                    )
+                    Divider()
+                    Toggle("到期错题提醒", isOn: Binding(
+                        get: { learning.dailyPractice.remindersEnabled },
+                        set: { enabled in updateReminder(enabled) }
+                    ))
+                    .disabled(updatingReminder)
+                    if learning.dailyPractice.remindersEnabled {
+                        Text("本机时间 20:00")
+                            .font(.footnote)
+                            .foregroundStyle(HomeVisualStyle.secondaryInk)
+                    }
+                    if let reminderError {
+                        Text(reminderError).font(.footnote)
+                        Button("打开系统设置") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        }
+                        .font(.footnote.weight(.semibold))
+                    }
+                }
+                .homeCardStyle()
+
                 // Detailed learning metrics matching Web .profile-detail-list
                 VStack(alignment: .leading, spacing: 12) {
                     sectionHeader("学习数据详情")
                     VStack(spacing: 10) {
-                        detailRow(label: "当前教材", value: learning.textbook?.title ?? "大家的日语 初级 I")
+                        detailRow(label: "当前课程", value: learning.textbook?.title ?? "—")
                         Divider().overlay(HomeVisualStyle.accent.opacity(0.12))
                         detailRow(label: "已完成课程", value: completedLessonsText)
                         Divider().overlay(HomeVisualStyle.accent.opacity(0.12))
@@ -156,6 +187,10 @@ struct AccountView: View {
                     .background(HomeVisualStyle.canvas.opacity(0.55))
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
+                    Link("日语合成音色 NIT ATR503 M001 · CC BY 3.0", destination: URL(string: "https://creativecommons.org/licenses/by/3.0/")!)
+                        .font(.footnote)
+                    Text("HTS Working Group · Nagoya Institute of Technology · Tokyo Institute of Technology")
+                        .font(.caption)
                     NavigationLink {
                         LearningProgressView(store: learning)
                     } label: {
@@ -254,7 +289,23 @@ struct AccountView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("删除账号会永久清理当前账号在服务器上的学习进度、错题记录、个人资料与自定义教材数据，操作不可撤销。若有未同步的离线答题，请先完成同步。删除应用或账号不会自动取消 Apple 订阅。")
+            Text("删除账号会永久清理当前账号在服务器上的学习进度、错题记录、个人资料与自定义练习数据，操作不可撤销。若有未同步的离线答题，请先完成同步。删除应用或账号不会自动取消 Apple 订阅。")
+        }
+    }
+
+    private func updateReminder(_ enabled: Bool) {
+        updatingReminder = true
+        reminderError = nil
+        Task {
+            defer { updatingReminder = false }
+            do {
+                let applied = try await learning.setReviewReminders(enabled)
+                if !applied {
+                    reminderError = "请在系统设置中允许日句发送通知。"
+                }
+            } catch {
+                reminderError = "暂时无法开启通知，请重试。"
+            }
         }
     }
 

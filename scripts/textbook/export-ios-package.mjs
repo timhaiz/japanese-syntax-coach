@@ -4,9 +4,12 @@ import { dirname, resolve } from 'node:path'
 import { registerHooks } from 'node:module'
 import { pathToFileURL } from 'node:url'
 
-const defaultOutput = 'ios/JapaneseSyntaxCoach/Resources/builtin-japanese-syntax.json'
+const defaultOutput = 'build/legacy-textbook.json'
 const outputFlag = process.argv.indexOf('--output')
 const output = outputFlag >= 0 && process.argv[outputFlag + 1] ? process.argv[outputFlag + 1] : defaultOutput
+if (resolve(output) === resolve('ios/JapaneseSyntaxCoach/Resources/builtin-japanese-syntax.json')) {
+  throw new Error('Use build-scenes.py to generate the iOS course.')
+}
 const root = resolve(process.cwd())
 registerHooks({
   resolve(specifier, context, nextResolve) {

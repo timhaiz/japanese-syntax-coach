@@ -28,40 +28,7 @@ struct QuestionView: View {
                 .textSelection(.enabled)
 
             if isTokenQuestion {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text("已选答案").font(.subheadline.weight(.medium))
-                        Spacer()
-                        Button("清空") { tokenSelection.clear() }
-                            .disabled(isSubmitted || tokenSelection.selected.isEmpty)
-                    }
-                    .foregroundStyle(HomeVisualStyle.secondaryInk)
-                    if tokenSelection.selected.isEmpty {
-                        Text("点击下方词块组成答案")
-                            .font(.subheadline)
-                            .foregroundStyle(HomeVisualStyle.secondaryInk)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    } else {
-                        WordTokenFlowLayout {
-                            ForEach(tokenSelection.selected) { token in
-                                tokenButton(token, selected: true) { tokenSelection.remove(id: token.id) }
-                                    .disabled(isSubmitted)
-                                    .accessibilityLabel("移除词块 \(token.text)")
-                            }
-                        }
-                    }
-                    WordTokenFlowLayout {
-                        ForEach(candidates) { token in
-                            let selected = tokenSelection.contains(id: token.id)
-                            tokenButton(token, selected: false) { tokenSelection.add(token) }
-                                .opacity(selected ? 0 : 1)
-                                .disabled(isSubmitted || selected)
-                                .accessibilityLabel(token.text)
-                                .accessibilityHidden(selected)
-                        }
-                    }
-                    .accessibilityLabel("候选词块")
-                }
+                WordTokenAnswerView(candidates: candidates, isSubmitted: isSubmitted, showKana: showKana, selection: $tokenSelection)
             } else if let options = question.options, !options.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(Array(options.enumerated()), id: \.offset) { _, option in
@@ -94,22 +61,21 @@ struct QuestionView: View {
                     }
                 }
             } else {
-                Text("本题缺少选项，暂时无法作答。请返回教材重试。")
+                Text("本题缺少选项，暂时无法作答。请返回课程重试。")
                     .font(.subheadline)
                     .foregroundStyle(.red)
             }
 
-            if !question.hint.isEmpty {
-                DisclosureGroup("查看提示") {
-                    Text(question.hint)
-                        .font(.subheadline)
-                        .foregroundStyle(HomeVisualStyle.secondaryInk)
-                        .padding(.top, 4)
-                }
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(HomeVisualStyle.accentInk)
-                .tint(HomeVisualStyle.accent)
+            let hintText = AnswerEvaluator.skeletonHint(for: question)
+            DisclosureGroup("查看提示") {
+                Text(hintText)
+                    .font(.subheadline)
+                    .foregroundStyle(HomeVisualStyle.secondaryInk)
+                    .padding(.top, 4)
             }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(HomeVisualStyle.accentInk)
+            .tint(HomeVisualStyle.accent)
 
             Button {
                 onSubmit(answer)
@@ -126,6 +92,54 @@ struct QuestionView: View {
         .homeCardStyle()
     }
 
+    static func submittedOptionText(_ option: String) -> String {
+        AnswerEvaluator.optionParts(option).text
+    }
+}
+
+struct WordTokenAnswerView: View {
+    let candidates: [WordToken]
+    let isSubmitted: Bool
+    let showKana: Bool
+    @Binding var selection: WordTokenSelection
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("已选答案").font(.subheadline.weight(.medium))
+                Spacer()
+                Button("清空") { selection.clear() }
+                    .disabled(isSubmitted || selection.selected.isEmpty)
+            }
+            .foregroundStyle(HomeVisualStyle.secondaryInk)
+            if selection.selected.isEmpty {
+                Text("点击下方词块组成答案")
+                    .font(.subheadline)
+                    .foregroundStyle(HomeVisualStyle.secondaryInk)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            } else {
+                WordTokenFlowLayout {
+                    ForEach(selection.selected) { token in
+                        tokenButton(token, selected: true) { selection.remove(id: token.id) }
+                            .disabled(isSubmitted)
+                            .accessibilityLabel("移除词块 \(token.text)")
+                    }
+                }
+            }
+            WordTokenFlowLayout {
+                ForEach(candidates) { token in
+                    let selected = selection.contains(id: token.id)
+                    tokenButton(token, selected: false) { selection.add(token) }
+                        .opacity(selected ? 0 : 1)
+                        .disabled(isSubmitted || selected)
+                        .accessibilityLabel(token.text)
+                        .accessibilityHidden(selected)
+                }
+            }
+            .accessibilityLabel("候选词块")
+        }
+    }
+
     private func tokenButton(_ token: WordToken, selected: Bool, action: @escaping () -> Void) -> some View {
         let kanaSuffix = WordTokenReadings.kana(for: token.text, enabled: showKana)
         return Button(action: action) {
@@ -138,10 +152,5 @@ struct QuestionView: View {
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(HomeVisualStyle.accent.opacity(0.3)))
         }
         .buttonStyle(.plain)
-    }
-
-    static func submittedOptionText(_ option: String) -> String {
-        // app/page.tsx submits slice(2).trim() for both choice and particle options.
-        String(option.dropFirst(2)).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

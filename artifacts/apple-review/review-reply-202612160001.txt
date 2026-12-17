@@ -1,0 +1,11 @@
+Hello App Review Team,
+
+Thank you for your continued review. For this resubmission, we revised the iOS app to remove the generic online materials catalog and the user-facing package download and installation controls. The current build presents one app-specific Japanese grammar practice course through scenario-based examples, interactive exercises, and answer feedback.
+
+The attached content-origin report covers all 24 scenarios, 48 Japanese example sentences, 120 exercises, and 48 associated audio files in build 202612160001. The dated source manuscript records each scenario, learning goal, sentence, translation, teaching note, distractors, and AI-assisted drafting credit. The exercises are generated from these manuscript entries. The audio is synthesized from the corresponding sentences with Open JTalk using the NIT ATR503 M001 voice. Its license and attribution are documented in the report and in the app.
+
+We also compared all 48 current example sentences with 54 retained textbook-related source files in our project. After normalizing Unicode and ignoring whitespace and punctuation, that comparison found no exact full-sentence matches.
+
+We respectfully request reassessment under Guideline 2.1. If any item in the current build is still considered book or magazine content that requires publication documentation, please identify its title or location so we can address it.
+
+Thank you.

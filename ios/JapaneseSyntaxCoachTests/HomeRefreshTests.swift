@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import SwiftUI
 import UIKit
@@ -19,39 +20,6 @@ final class HomeRefreshTests: XCTestCase {
     override func tearDown() {
         HomeRefreshURLProtocol.reset()
         super.tearDown()
-    }
-
-    func testFreeTextbookCardsExposeMetadataAndFreeOnlyContent() {
-        let expected = [
-            ("shin-standard-japanese-beginner-lower", "新版标准日本语 初级下册", 24, 480),
-            ("shin-standard-japanese-intermediate-upper", "新版标准日本语 中级上册", 16, 320),
-            ("shin-standard-japanese-intermediate-lower", "新版标准日本语 中级下册", 16, 320)
-        ]
-
-        XCTAssertEqual(FreeTextbookCatalog.items.count, expected.count)
-        for (descriptor, expected) in zip(FreeTextbookCatalog.items, expected) {
-            let card = FreeTextbookCardPresentation.make(descriptor: descriptor, state: .available)
-            XCTAssertEqual(card.id, expected.0)
-            XCTAssertEqual(card.title, expected.1)
-            XCTAssertEqual(card.lessonCount, expected.2)
-            XCTAssertEqual(card.questionCount, expected.3)
-            XCTAssertEqual(card.freeLabel, "免费教材")
-            let renderedText = card.renderedTexts.joined(separator: "|")
-            for forbidden in ["购买", "价格", "¥", "￥", "$"] {
-                XCTAssertFalse(renderedText.contains(forbidden), "卡片渲染文案包含禁止元素：\(forbidden)")
-            }
-        }
-    }
-
-    func testFreeTextbookCardActionsBindToEachState() {
-        let descriptor = FreeTextbookCatalog.items[0]
-        XCTAssertEqual(FreeTextbookCardPresentation.make(descriptor: descriptor, state: .available).actionTitle, "免费下载")
-        XCTAssertFalse(FreeTextbookCardPresentation.make(descriptor: descriptor, state: .available).isActionDisabled)
-        XCTAssertEqual(FreeTextbookCardPresentation.make(descriptor: descriptor, state: .downloading).actionTitle, "下载中…")
-        XCTAssertTrue(FreeTextbookCardPresentation.make(descriptor: descriptor, state: .downloading).isActionDisabled)
-        XCTAssertEqual(FreeTextbookCardPresentation.make(descriptor: descriptor, state: .downloaded).actionTitle, "继续学习")
-        XCTAssertEqual(FreeTextbookCardPresentation.make(descriptor: descriptor, state: .failed("network")).actionTitle, "重试")
-        XCTAssertFalse(FreeTextbookCardPresentation.make(descriptor: descriptor, state: .failed("network")).isActionDisabled)
     }
 
     func testFailedStudyStateReadKeepsErrorWhenNothingIsPending() async throws {
@@ -100,15 +68,15 @@ final class HomeRefreshTests: XCTestCase {
         XCTAssertEqual(store.syncState, .synced)
     }
 
-    private func makeSignedInStore(email: String) throws -> LearningStore {
-        let session = AuthSession(accessToken: "access", refreshToken: "refresh", email: email, userID: UUID().uuidString)
+    private func makeSignedInStore(email: String, userID: String = UUID().uuidString, supportDirectory: URL? = nil) throws -> LearningStore {
+        let session = AuthSession(accessToken: "access", refreshToken: "refresh", email: email, userID: userID)
         let auth = AuthSessionStore(service: HomeRefreshAuthService(currentSession: session))
         XCTAssertEqual(auth.phase, .signedIn)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [HomeRefreshURLProtocol.self]
         let apiSession = URLSession(configuration: configuration)
         addTeardownBlock { apiSession.invalidateAndCancel() }
-        let store = LearningStore(auth: auth, apiSession: apiSession)
+        let store = LearningStore(auth: auth, supportDirectory: supportDirectory, apiSession: apiSession)
         addTeardownBlock { @MainActor in store.clearUserScopedData() }
         return store
     }
@@ -160,38 +128,40 @@ final class HomeRefreshTests: XCTestCase {
     {
       "textbookId": "builtin-japanese-syntax",
       "textbookScopeAvailable": true,
-      "dueQuestionIds": ["L01-Q001", "L01-Q003"],
+      "dueQuestionIds": ["S101-01-P", "S101-02-P"],
       "lessons": [
-        {"lesson_id": 1, "answered_count": 20, "correct_count": 18, "completed_at": "2026-11-06T09:00:00Z"},
-        {"lesson_id": 2, "answered_count": 6, "correct_count": 5, "completed_at": null}
+        {"lesson_id": 101, "answered_count": 5, "correct_count": 4, "completed_at": "2026-11-06T09:00:00Z"},
+        {"lesson_id": 102, "answered_count": 2, "correct_count": 1, "completed_at": null}
       ],
       "knowledgePoints": [],
       "mistakeStateAvailable": true,
       "mistakeStates": [
-        {"questionId": "L01-Q002", "isMistake": true, "version": 1},
-        {"questionId": "L01-Q005", "isMistake": true, "version": 1}
+        {"questionId": "S101-01-T", "isMistake": true, "version": 1},
+        {"questionId": "S101-C", "isMistake": true, "version": 1}
       ],
       "metrics": {
         "totalAttempts": 42,
         "incorrectAttempts": 4,
-        "errorRate": 0.095,
-        "forgettingRate": 0.05,
+        "errorRate": 10,
+        "forgettingRate": 5,
         "correctStreak": 8,
-        "topErrorTags": ["助词", "语序"]
+        "topErrorTags": [{"tag":"助词","count":3}, {"tag":"语序","count":1}]
       }
     }
     """#.utf8)
 
     func testRenderCoreScreensAtNativeDisplayResolution() async throws {
-        let store = try makeSignedInStore(email: "screenshot-preview@example.com")
+        let store = try makeSignedInStore(email: "Haru@example.com")
         HomeRefreshURLProtocol.handler = { request in
-            (self.httpResponse(for: request, statusCode: 200), Self.richStudyStateData)
+            let response = self.httpResponse(for: request, statusCode: 200)
+            return (response, Self.richStudyStateData)
         }
         await store.loadStudyState()
+        XCTAssertEqual(store.activeMistakeQuestions()?.count, 2)
         let textbook = try XCTUnwrap(store.textbook)
-        let lesson2 = try XCTUnwrap(textbook.lessons.first(where: { $0.id == 2 }) ?? textbook.lessons.first)
-        let lesson2Questions = LearningStore.orderedQuestions(for: lesson2.id, in: textbook)
-        XCTAssertFalse(lesson2Questions.isEmpty)
+        let firstLesson = try XCTUnwrap(textbook.lessons.first)
+        let firstLessonQuestions = LearningStore.orderedQuestions(for: firstLesson.id, in: textbook)
+        XCTAssertFalse(firstLessonQuestions.isEmpty)
 
         let windowScene = try XCTUnwrap(
             UIApplication.shared.connectedScenes
@@ -217,8 +187,8 @@ final class HomeRefreshTests: XCTestCase {
                 tabContent()
                     .tabItem { Label("首页", systemImage: "house") }
                     .tag(0)
-                NavigationStack { TextbookView(store: store) }
-                    .tabItem { Label("课程", systemImage: "book") }
+                NavigationStack { PracticeEntryView(store: store) }
+                    .tabItem { Label("练习", systemImage: "checklist") }
                     .tag(1)
                 NavigationStack { MistakesView(store: store) }
                     .tabItem { Label("错题本", systemImage: "exclamationmark.bubble") }
@@ -248,9 +218,9 @@ final class HomeRefreshTests: XCTestCase {
                             .tabItem { Label("首页", systemImage: "house") }
                             .tag(0)
                         NavigationStack {
-                            LessonGrammarDetailView(store: store, lesson: lesson2, questions: lesson2Questions)
+                            LessonGrammarDetailView(store: store, lesson: firstLesson, textbook: textbook)
                         }
-                        .tabItem { Label("课程", systemImage: "book") }
+                        .tabItem { Label("练习", systemImage: "checklist") }
                         .tag(1)
                         NavigationStack { MistakesView(store: store) }
                             .tabItem { Label("错题本", systemImage: "exclamationmark.bubble") }
@@ -266,7 +236,7 @@ final class HomeRefreshTests: XCTestCase {
                 )
             ),
             (
-                "03-course-list",
+                "03-scene-practice",
                 AnyView(makeShell(selectedTab: 1) {
                     NavigationStack { HomeView(store: store) }
                 })
@@ -275,11 +245,17 @@ final class HomeRefreshTests: XCTestCase {
                 "04-question-view",
                 AnyView(
                     NavigationStack {
-                        LessonView(store: store, lesson: lesson2, questions: lesson2Questions)
+                        LessonView(store: store, lesson: firstLesson, questions: firstLessonQuestions)
                     }
                     .tint(HomeVisualStyle.accent)
                     .preferredColorScheme(.light)
                 )
+            ),
+            (
+                "06-dictation",
+                AnyView(NavigationStack {
+                    DictationView(store: store, prompts: DictationPrompt.make(for: firstLesson, textbookID: textbook.id))
+                }.tint(HomeVisualStyle.accent).preferredColorScheme(.light))
             ),
             (
                 "05-mistakes",
@@ -315,6 +291,10 @@ final class HomeRefreshTests: XCTestCase {
             let pngData = try XCTUnwrap(image.pngData())
             XCTAssertGreaterThan(pngData.count, 10_000)
 
+            let attachment = XCTAttachment(data: pngData, uniformTypeIdentifier: "public.png")
+            attachment.name = "\(item.name)-\(pixelWidth)x\(pixelHeight).png"
+            attachment.lifetime = .keepAlways
+            add(attachment)
             if let exportRoot, !exportRoot.isEmpty {
                 let dirURL = URL(fileURLWithPath: exportRoot, isDirectory: true)
                 try FileManager.default.createDirectory(at: dirURL, withIntermediateDirectories: true)
@@ -324,103 +304,7 @@ final class HomeRefreshTests: XCTestCase {
         }
     }
 
-    func testCustomTextbookCatalogSwitchAndLocalProgressIsolation() async throws {
-        let store = try makeSignedInStore(email: "textbook-switch@example.com")
-        try await primeConfirmedStudyState(store)
 
-        XCTAssertEqual(store.selectedTextbookId, "builtin-japanese-syntax")
-        XCTAssertEqual(store.textbooks.count, 1)
-
-        let customJSON = """
-        {
-          "id": "custom-n4-pack",
-          "title": "大家的日语 进阶 N4",
-          "shortTitle": "N4 · 进阶",
-          "lessons": [
-            {
-              "id": 1,
-              "title": "意向形与计划",
-              "goal": "掌握动词意向形",
-              "grammar": [
-                {
-                  "pattern": "～ようと思っています",
-                  "meaning": "打算……",
-                  "connection": "动词意向形＋と思っています",
-                  "explanation": "表示持续的计划或打算",
-                  "example": "来年日本へ留学しようと思っています。"
-                }
-              ],
-              "questions": [
-                {
-                  "id": "C01-Q001",
-                  "type": "翻译",
-                  "prompt": "我打算明年去日本留学。",
-                  "answer": "来年日本へ留学しようと思っています。",
-                  "hint": "使用～ようと思っています"
-                }
-              ]
-            },
-            {
-              "id": 2,
-              "title": "授受表现",
-              "goal": "掌握～てあげる／～てもらう",
-              "grammar": [
-                {
-                  "pattern": "～てもらう",
-                  "meaning": "请别人为自己做……",
-                  "connection": "动词て形＋もらう",
-                  "explanation": "表示受惠",
-                  "example": "友達に本を貸してもらいました。"
-                }
-              ],
-              "questions": [
-                {
-                  "id": "C02-Q001",
-                  "type": "翻译",
-                  "prompt": "我请朋友借给我书。",
-                  "answer": "友達に本を貸してもらいました。",
-                  "hint": "使用～てもらう"
-                }
-              ]
-            }
-          ]
-        }
-        """
-
-        let imported = try store.importTextbook(from: customJSON)
-        XCTAssertEqual(imported.id, "custom-n4-pack")
-        XCTAssertEqual(store.selectedTextbookId, "custom-n4-pack")
-        XCTAssertEqual(store.textbook?.title, "大家的日语 进阶 N4")
-        XCTAssertEqual(store.textbooks.count, 2)
-        XCTAssertTrue(store.isLessonUnlocked(1, in: imported))
-        XCTAssertFalse(store.isLessonUnlocked(2, in: imported))
-
-        let q1 = try XCTUnwrap(imported.questions.first(where: { $0.id == "C01-Q001" }))
-        let wrongEval = LocalEvaluation(
-            verdict: "needs_fix",
-            isCorrect: false,
-            expectedAnswer: q1.answer,
-            feedback: "请检查句尾",
-            errorTags: ["句尾"],
-            knowledgeTags: []
-        )
-        let saved = await store.submit(AnswerSubmission(question: q1, answer: "来年日本へ行く", evaluation: wrongEval, mode: "lesson"))
-        XCTAssertTrue(saved)
-        // Custom textbook submissions are stored locally and do not pollute the builtin cloud queue
-        XCTAssertEqual(store.pendingCount, 0)
-        XCTAssertEqual(store.activeMistakeQuestions()?.map(\.id), ["C01-Q001"])
-        XCTAssertTrue(store.isLessonUnlocked(2, in: imported))
-
-        store.recordLessonCompletion(lessonId: 1, correct: 0, total: 1, mistakeQuestionIds: ["C01-Q001"], replayed: false)
-        XCTAssertEqual(store.lessonSummary?.lessonId, 1)
-        XCTAssertEqual(store.lessonSummary?.mistakeQuestionIds, ["C01-Q001"])
-
-        // Switch back to builtin textbook and verify state restoration
-        store.selectTextbook("builtin-japanese-syntax")
-        XCTAssertEqual(store.selectedTextbookId, "builtin-japanese-syntax")
-        XCTAssertEqual(store.textbook?.id, "builtin-japanese-syntax")
-        XCTAssertNil(store.lessonSummary)
-    }
 }
 
 @MainActor

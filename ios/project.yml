@@ -16,7 +16,7 @@ settings:
   base:
     SWIFT_VERSION: '5.0'
     MARKETING_VERSION: '1.0.0'
-    CURRENT_PROJECT_VERSION: '1'
+    CURRENT_PROJECT_VERSION: '202612160002'
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: RMBJCSP3G9
     SUPABASE_URL: ''
@@ -28,8 +28,10 @@ targets:
     platform: iOS
     sources:
       - path: JapaneseSyntaxCoach
+        excludes:
+          - Onboarding
+          - Resources
     resources:
-      - path: JapaneseSyntaxCoach/Onboarding
       - path: JapaneseSyntaxCoach/Resources/builtin-japanese-syntax.json
       - path: JapaneseSyntaxCoach/Resources/JapaneseAudio
         type: folder

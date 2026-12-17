@@ -41,20 +41,31 @@ final class JapaneseSpeechPlayer: NSObject, ObservableObject, AVSpeechSynthesize
         let sentences: [String: String]
     }
 
+    private static let bundledManifest: (directory: URL, manifest: AudioManifest)? = {
+        guard let directory = Bundle.main.resourceURL?.appendingPathComponent("JapaneseAudio", isDirectory: true),
+              let data = try? Data(contentsOf: directory.appendingPathComponent("manifest.json")),
+              let manifest = try? JSONDecoder().decode(AudioManifest.self, from: data) else { return nil }
+        return (directory, manifest)
+    }()
+
     static func bundledAudioURL(for text: String, textbookID: String?, manifestData: Data, directory: URL, fileExists: (URL) -> Bool) -> URL? {
-        guard textbookID == "builtin-japanese-syntax",
-              let manifest = try? JSONDecoder().decode(AudioManifest.self, from: manifestData),
-              let filename = manifest.sentences[text],
+        guard let manifest = try? JSONDecoder().decode(AudioManifest.self, from: manifestData) else { return nil }
+        return bundledAudioURL(for: text, textbookID: textbookID, manifest: manifest, directory: directory, fileExists: fileExists)
+    }
+
+    private static func bundledAudioURL(for text: String, textbookID: String?, manifest: AudioManifest, directory: URL, fileExists: (URL) -> Bool) -> URL? {
+        guard textbookID == "builtin-japanese-syntax" else { return nil }
+        let normalized = extractJapaneseSentence(from: text)
+        guard let filename = manifest.sentences[text] ?? manifest.sentences[normalized],
               !filename.isEmpty, filename == (filename as NSString).lastPathComponent,
               (filename as NSString).pathExtension.lowercased() == "mp3" else { return nil }
         let url = directory.appendingPathComponent(filename)
         return fileExists(url) ? url : nil
     }
 
-    private func bundledAudioURL(for text: String, textbookID: String?) -> URL? {
-        guard let directory = Bundle.main.resourceURL?.appendingPathComponent("JapaneseAudio", isDirectory: true),
-              let data = try? Data(contentsOf: directory.appendingPathComponent("manifest.json")) else { return nil }
-        return Self.bundledAudioURL(for: text, textbookID: textbookID, manifestData: data, directory: directory) {
+    static func bundledAudioURL(for text: String, textbookID: String?) -> URL? {
+        guard let (directory, manifest) = bundledManifest else { return nil }
+        return bundledAudioURL(for: text, textbookID: textbookID, manifest: manifest, directory: directory) {
             FileManager.default.fileExists(atPath: $0.path)
         }
     }
@@ -77,7 +88,7 @@ final class JapaneseSpeechPlayer: NSObject, ObservableObject, AVSpeechSynthesize
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
 
-        if let url = bundledAudioURL(for: rawText, textbookID: textbookID),
+        if let url = Self.bundledAudioURL(for: rawText, textbookID: textbookID),
            let player = try? AVAudioPlayer(contentsOf: url) {
             player.delegate = self
             audioPlayer = player
@@ -152,205 +163,6 @@ final class JapaneseSpeechPlayer: NSObject, ObservableObject, AVSpeechSynthesize
     }
 }
 
-struct TextbookView: View {
-    @ObservedObject var store: LearningStore
-    @State private var lockedLessonToast: String?
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: HomeVisualStyle.sectionSpacing) {
-                if let textbook = store.textbook {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Text("课程目录 · \(textbook.title)")
-                                .font(.headline)
-                                .foregroundStyle(HomeVisualStyle.ink)
-                                .accessibilityAddTraits(.isHeader)
-                            Spacer()
-                            Text("已完成 \(store.textbookCompletedLessonCount(for: textbook))/\(textbook.lessons.count) 课")
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(HomeVisualStyle.secondaryInk)
-                        }
-
-                        if let toast = lockedLessonToast {
-                            HStack(spacing: 8) {
-                                Image(systemName: "lock.fill")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.orange)
-                                Text(toast)
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(HomeVisualStyle.ink)
-                                Spacer()
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(Color.orange.opacity(0.12))
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        }
-
-                        if textbook.lessons.isEmpty {
-                            Text("教材暂无课程。")
-                                .font(.subheadline)
-                                .foregroundStyle(HomeVisualStyle.secondaryInk)
-                                .homeCardStyle()
-                        } else {
-                            ForEach(textbook.lessons, id: \.id) { lesson in
-                                let unlocked = store.isLessonUnlocked(lesson.id, in: textbook)
-                                let progress = store.lessonProgressPercent(for: lesson.id, in: textbook)
-                                let isCurrent = store.activeCurrentLesson()?.id == lesson.id
-                                let questionCount = LearningStore.orderedQuestions(for: lesson.id, in: textbook).count
-
-                                if unlocked {
-                                    NavigationLink {
-                                        LessonGrammarDetailView(
-                                            store: store,
-                                            lesson: lesson,
-                                            questions: LearningStore.orderedQuestions(for: lesson.id, in: textbook),
-                                            textbookID: textbook.id
-                                        )
-                                    } label: {
-                                        lessonRowContent(
-                                            lesson: lesson,
-                                            unlocked: true,
-                                            progress: progress,
-                                            isCurrent: isCurrent,
-                                            questionCount: questionCount
-                                        )
-                                    }
-                                    .buttonStyle(.plain)
-                                } else {
-                                    Button {
-                                        lockedLessonToast = "第 \(lesson.id) 课尚未解锁，请先完成上一课练习。"
-                                    } label: {
-                                        lessonRowContent(
-                                            lesson: lesson,
-                                            unlocked: false,
-                                            progress: progress,
-                                            isCurrent: false,
-                                            questionCount: questionCount
-                                        )
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: 12) {
-                        if store.textbookError == nil {
-                            SwiftUI.ProgressView()
-                                .tint(HomeVisualStyle.accent)
-                        }
-                        Text(store.textbookError ?? "正在加载内置教材…")
-                            .font(.subheadline)
-                            .foregroundStyle(store.textbookError == nil ? HomeVisualStyle.secondaryInk : HomeVisualStyle.ink)
-                        Button {
-                            Task { await store.loadStudyState() }
-                        } label: {
-                            Text("重新加载")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(HomeVisualStyle.accentInk)
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(HomeVisualStyle.accent)
-                    }
-                    .homeCardStyle()
-                }
-            }
-            .padding(HomeVisualStyle.screenPadding)
-        }
-        .homeScreenChrome()
-        .navigationTitle("课程")
-    }
-
-    private func lessonRowContent(
-        lesson: TextbookLesson,
-        unlocked: Bool,
-        progress: Int,
-        isCurrent: Bool,
-        questionCount: Int
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 12) {
-                Text(String(format: "%02d", lesson.id))
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(unlocked ? HomeVisualStyle.accentInk : HomeVisualStyle.secondaryInk)
-                    .frame(width: 42, height: 42)
-                    .background(unlocked ? HomeVisualStyle.mint : HomeVisualStyle.canvas)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 6) {
-                        Text("第 \(lesson.id) 课 · \(lesson.title)")
-                            .font(.headline)
-                            .foregroundStyle(unlocked ? HomeVisualStyle.ink : HomeVisualStyle.secondaryInk)
-                            .multilineTextAlignment(.leading)
-                        if isCurrent {
-                            Text("当前")
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(HomeVisualStyle.card)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(HomeVisualStyle.accent)
-                                .clipShape(Capsule())
-                        }
-                    }
-                    Text(lesson.goal)
-                        .font(.subheadline)
-                        .foregroundStyle(HomeVisualStyle.secondaryInk)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(2)
-                    HStack(spacing: 10) {
-                        Text("\(lesson.grammar.count) 个语法点")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(unlocked ? HomeVisualStyle.accentInk : HomeVisualStyle.secondaryInk)
-                        Text("·")
-                            .font(.caption)
-                            .foregroundStyle(HomeVisualStyle.secondaryInk)
-                        Text("\(questionCount) 道练习题")
-                            .font(.caption)
-                            .foregroundStyle(HomeVisualStyle.secondaryInk)
-                    }
-                }
-                Spacer(minLength: 8)
-                if unlocked {
-                    VStack(alignment: .trailing, spacing: 4) {
-                        Text("\(progress)%")
-                            .font(.caption.weight(.bold).monospacedDigit())
-                            .foregroundStyle(progress >= 100 ? HomeVisualStyle.accent : HomeVisualStyle.secondaryInk)
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(HomeVisualStyle.secondaryInk)
-                            .accessibilityHidden(true)
-                    }
-                } else {
-                    Label("待解锁", systemImage: "lock.fill")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(HomeVisualStyle.secondaryInk)
-                }
-            }
-
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(HomeVisualStyle.accent.opacity(0.12))
-                        .frame(height: 5)
-                    Capsule()
-                        .fill(unlocked ? HomeVisualStyle.accent : HomeVisualStyle.secondaryInk.opacity(0.3))
-                        .frame(width: geo.size.width * CGFloat(min(max(progress, 0), 100)) / 100.0, height: 5)
-                }
-            }
-            .frame(height: 5)
-        }
-        .homeCardStyle(
-            borderColor: isCurrent
-                ? HomeVisualStyle.accent.opacity(0.45)
-                : HomeVisualStyle.accent.opacity(unlocked ? 0.18 : 0.10)
-        )
-        .opacity(unlocked ? 1.0 : 0.72)
-    }
-}
-
 struct LessonGrammarDetailView: View {
     @ObservedObject var store: LearningStore
     @ObservedObject private var speechPlayer = JapaneseSpeechPlayer.shared
@@ -358,6 +170,10 @@ struct LessonGrammarDetailView: View {
     let questions: [TextbookQuestion]
     let textbookID: String?
     @State private var carouselIndex = 0
+
+    private var dictationPrompts: [DictationPrompt] {
+        DictationPrompt.make(for: lesson, textbookID: textbookID)
+    }
 
     init(store: LearningStore, lesson: TextbookLesson, questions: [TextbookQuestion], textbookID: String? = nil) {
         self.store = store
@@ -388,7 +204,7 @@ struct LessonGrammarDetailView: View {
                 // LessonHeader card matching Web
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text(String(format: "LESSON %02d", lesson.id))
+                        Text(String(format: "LESSON %02d", lesson.number))
                             .font(.caption.weight(.bold))
                             .tracking(0.8)
                             .foregroundStyle(HomeVisualStyle.accentInk)
@@ -401,7 +217,7 @@ struct LessonGrammarDetailView: View {
                             .font(.caption.weight(.medium))
                             .foregroundStyle(HomeVisualStyle.secondaryInk)
                     }
-                    Text("第 \(lesson.id) 课 · \(lesson.title)")
+                    Text("第 \(lesson.number) 课 · \(lesson.title)")
                         .font(.title3.bold())
                         .foregroundStyle(HomeVisualStyle.ink)
                         .accessibilityAddTraits(.isHeader)
@@ -423,6 +239,18 @@ struct LessonGrammarDetailView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(HomeVisualStyle.accent)
+                    let prompts = dictationPrompts
+                    if !prompts.isEmpty {
+                        NavigationLink {
+                            DictationView(store: store, prompts: prompts)
+                        } label: {
+                            Label("听写组句", systemImage: "headphones")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(HomeVisualStyle.accent)
+                        .accessibilityIdentifier("lessonDictation")
+                    }
                 }
                 .homeCardStyle()
 
@@ -510,7 +338,7 @@ struct LessonGrammarDetailView: View {
             .padding(HomeVisualStyle.screenPadding)
         }
         .homeScreenChrome()
-        .navigationTitle("第 \(lesson.id) 课")
+        .navigationTitle("第 \(lesson.number) 课")
         .onDisappear {
             speechPlayer.stop()
         }
@@ -627,6 +455,7 @@ struct MistakesPracticeView: View {
 struct MistakesView: View {
     @ObservedObject var store: LearningStore
     @AppStorage("nihongo.kana.enabled") private var showKana = true
+    @State private var selectedTag: String?
 
     private var mistakeQuestions: [TextbookQuestion]? {
         guard let textbook = store.textbook else { return nil }
@@ -640,7 +469,7 @@ struct MistakesView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: HomeVisualStyle.sectionSpacing) {
                 HStack {
-                    Text(store.textbook?.isBuiltin == false ? "当前显示所选自定义教材的错题记录。" : "当前显示账号已同步的错题本记录。")
+                    Text(store.textbook?.isBuiltin == false ? "当前课程的错题记录保存在本机。" : "当前显示账号已同步的错题本记录。")
                         .font(.footnote)
                         .foregroundStyle(HomeVisualStyle.secondaryInk)
                     Spacer()
@@ -649,7 +478,7 @@ struct MistakesView: View {
 
                 if let questions = mistakeQuestions {
                     if questions.isEmpty {
-                        MistakesEmptyState(title: "暂时没有错题", symbol: "checkmark.circle", detail: "当前教材暂无待攻克的错题。")
+                        MistakesEmptyState(title: "暂时没有错题", symbol: "checkmark.circle", detail: "当前课程暂无待攻克的错题。")
                     } else {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack {
@@ -665,10 +494,37 @@ struct MistakesView: View {
                                 }
                             }
 
+                            let buckets = LearningStore.errorTagBuckets(for: questions)
+                            let filteredQuestions = selectedTag.map {
+                                LearningStore.questions(matchingTag: $0, in: questions)
+                            } ?? questions
+                            let activeQuestions = filteredQuestions.isEmpty ? questions : filteredQuestions
+
+                            if buckets.count > 1 {
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 8) {
+                                        tagFilterChip(title: "全部 (\(questions.count))", selected: selectedTag == nil) {
+                                            selectedTag = nil
+                                        }
+                                        ForEach(buckets, id: \.tag) { bucket in
+                                            tagFilterChip(
+                                                title: "\(bucket.tag) (\(bucket.count))",
+                                                selected: selectedTag == bucket.tag
+                                            ) {
+                                                selectedTag = selectedTag == bucket.tag ? nil : bucket.tag
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
                             NavigationLink {
-                                MistakesPracticeView(store: store, questions: questions)
+                                MistakesPracticeView(store: store, questions: activeQuestions)
                             } label: {
-                                Label("开始全部错题练习", systemImage: "arrow.counterclockwise")
+                                Label(
+                                    selectedTag.map { "专项突击「\($0)」（\(activeQuestions.count) 题）" } ?? "开始全部错题练习",
+                                    systemImage: "arrow.counterclockwise"
+                                )
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(HomeVisualStyle.card)
                                     .frame(maxWidth: .infinity)
@@ -677,10 +533,10 @@ struct MistakesView: View {
                             .tint(HomeVisualStyle.accent)
                             .accessibilityIdentifier("mistakesStartPractice")
 
-                            ForEach(questions, id: \.id) { question in
+                            ForEach(activeQuestions, id: \.id) { question in
                                 VStack(alignment: .leading, spacing: 8) {
                                     HStack {
-                                        Text("第 \(question.lessonId) 课 · \(questionTypeLabel(question.type))")
+                                        Text("第 \(TextbookLesson.number(for: question.lessonId)) 课 · \(questionTypeLabel(question.type))")
                                             .font(.caption.weight(.semibold))
                                             .foregroundStyle(HomeVisualStyle.accentInk)
                                             .padding(.horizontal, 8)
@@ -750,13 +606,28 @@ struct MistakesView: View {
         }
     }
 
+    private func tagFilterChip(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(selected ? HomeVisualStyle.card : HomeVisualStyle.accentInk)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(selected ? HomeVisualStyle.accent : HomeVisualStyle.mint)
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
     private func questionTypeLabel(_ type: String) -> String {
         switch type {
-        case "choice": return "选择题"
+        case "choice", "选择": return "选择题"
         case "fill": return "填空题"
         case "order": return "语序重组"
-        case "translate": return "整句翻译"
+        case "translate", "翻译": return "整句翻译"
         case "mistake": return "改错题"
+        case "问答": return "问答造句"
+        case "助词": return "助词填空"
         default: return type
         }
     }

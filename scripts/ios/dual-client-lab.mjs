@@ -200,11 +200,11 @@ async function verifyNextApi(credentials, anonKey) {
   const login = await jsonRequest(`${authUrl}/auth/v1/token?grant_type=password`,{email:credentials.email,password:credentials.password},{apikey:anonKey});
   if (!login.response.ok || !login.data.access_token) throw new Error(`second-device authentication failed (HTTP ${login.response.status})`);
   const headers = {Authorization:`Bearer ${login.data.access_token}`,'content-type':'application/json'};
-  const snapshot = await fetch('http://127.0.0.1:3219/api/study-state?textbookId=builtin-japanese-syntax',{headers,signal:AbortSignal.timeout(15000)});
+  const snapshot = await fetch('http://127.0.0.1:3219/api/study-state?textbookId=builtin-japanese-syntax&course=scenes',{headers,signal:AbortSignal.timeout(15000)});
   const state = await snapshot.json().catch(()=>null);
   if (!snapshot.ok || state?.mistakeStateAvailable !== true || !Array.isArray(state.mistakeStates)) throw new Error(`Next study-state API failed (HTTP ${snapshot.status})`);
-  const questionId = 'L01-Q002';
-  const answer = {textbookId:textbookId,questionId,lessonId:1,questionLimit:20,answer:'dual api incorrect',correct:false,mode:'new',errorTags:['api-lab'],knowledgeTags:['api-lab'],clientRequestId:'api-lab-answer',expectedMistakeVersion:0};
+  const questionId = 'S101-01-T';
+  const answer = {textbookId:textbookId,questionId,lessonId:101,questionLimit:5,answer:'dual api incorrect',correct:false,mode:'new',errorTags:['api-lab'],knowledgeTags:['api-lab'],clientRequestId:'api-lab-answer',expectedMistakeVersion:0};
   const first = await fetch('http://127.0.0.1:3219/api/record-answer',{method:'POST',headers,body:JSON.stringify(answer)});
   const firstBody = await first.json().catch(()=>null);
   if (!first.ok || firstBody?.mistakeState?.version !== 1 || firstBody?.mistakeState?.isMistake !== true) throw new Error(`Next answer API failed (HTTP ${first.status})`);
@@ -216,7 +216,7 @@ async function verifyNextApi(credentials, anonKey) {
   const clear = await fetch('http://127.0.0.1:3219/api/record-answer',{method:'POST',headers,body:JSON.stringify({...answer,clientRequestId:'api-lab-clear',correct:true,mode:'mistakes',expectedMistakeVersion:1})});
   const clearBody = await clear.json().catch(()=>null);
   if (!clear.ok || clearBody?.mistakeState?.version !== 2 || clearBody?.mistakeState?.isMistake !== false) throw new Error(`Next clear API failed (HTTP ${clear.status})`);
-  psql(`do $$ begin if (select count(*) from public.answer_attempts where exercise_id='L01-Q002') <> 2 then raise exception 'Next answer attempts assertion'; end if; if (select count(*) from public.mistake_state_operations where operation_id in ('api-lab-answer','api-lab-clear')) <> 2 or exists(select 1 from public.mistake_state_operations where operation_id='api-lab-stale') then raise exception 'Next operations assertion'; end if; if not exists(select 1 from public.mistake_state where question_id='L01-Q002' and version=2 and not is_mistake) then raise exception 'Next state assertion'; end if; end $$;`);
+  psql(`do $$ begin if (select count(*) from public.answer_attempts where exercise_id='S101-01-T') <> 2 then raise exception 'Next answer attempts assertion'; end if; if (select count(*) from public.mistake_state_operations where operation_id in ('api-lab-answer','api-lab-clear')) <> 2 or exists(select 1 from public.mistake_state_operations where operation_id='api-lab-stale') then raise exception 'Next operations assertion'; end if; if not exists(select 1 from public.mistake_state where question_id='S101-01-T' and version=2 and not is_mistake) then raise exception 'Next state assertion'; end if; end $$;`);
   log('real Next API authentication, snapshot, answer, clear, conflict, replay and database assertions passed');
 }
 async function cleanup() {
@@ -278,7 +278,7 @@ async function main() {
     raceResultMarker = path.join(root,'build',`dual-client-ios-race-${randomBytes(12).toString('hex')}.txt`);
     webRaceResultMarker = path.join(root,'build',`dual-client-web-race-${randomBytes(12).toString('hex')}.txt`);
     const raceEnv = {...env,LOCAL_DUAL_GATE_URL:'http://127.0.0.1:3220',LOCAL_DUAL_RACE_RESULT:raceResultMarker,LOCAL_DUAL_WEB_RACE_RESULT:webRaceResultMarker};
-    psql(`create or replace function public.dual_lab_race_lock() returns trigger language plpgsql as $$ begin if new.question_id='L01-Q008' then perform pg_advisory_xact_lock(hashtext('dual-client-lab-L01-Q008')); perform pg_sleep(1.0); end if; return new; end $$; drop trigger if exists dual_lab_race_lock on public.mistake_state; create trigger dual_lab_race_lock before insert or update on public.mistake_state for each row execute function public.dual_lab_race_lock();`);
+    psql(`create or replace function public.dual_lab_race_lock() returns trigger language plpgsql as $$ begin if new.question_id='S101-02-T' then perform pg_advisory_xact_lock(hashtext('dual-client-lab-S101-02-T')); perform pg_sleep(1.0); end if; return new; end $$; drop trigger if exists dual_lab_race_lock on public.mistake_state; create trigger dual_lab_race_lock before insert or update on public.mistake_state for each row execute function public.dual_lab_race_lock();`);
     await Promise.all([
       runIOS('JapaneseSyntaxCoachTests/DualClientLabTests/testSameVersionRaceReleasesWebAndLearningStoreTogether',1,raceEnv),
       runBrowserAsync('browser Cookie request races LearningStore Bearer request at the shared gate',raceEnv),
@@ -290,7 +290,7 @@ async function main() {
     if (overlapMs <= 0) throw new Error('race requests did not overlap in flight');
     log(`same-version outcomes: Web HTTP ${web.status}, iOS LearningStore HTTP ${ios.status}; client requests overlapped ${Math.round(overlapMs)} ms`);
     if (web.status !== 200 || ios.status !== 409) throw new Error('same-version race did not produce Web HTTP 200 and iOS HTTP 409 with its failed queue retained');
-    const questionId = 'L01-Q008';
+    const questionId = 'S101-02-T';
     psql(`do $$ begin if (select count(*) from public.answer_attempts where exercise_id='${questionId}') <> 1 then raise exception 'race answer attempt count assertion'; end if; if (select count(*) from public.mistake_state_operations where payload->>'questionId'='${questionId}') <> 1 then raise exception 'race operation count assertion'; end if; if not exists(select 1 from public.mistake_state where question_id='${questionId}' and version=1 and is_mistake) then raise exception 'race version assertion'; end if; end $$;`);
     log('same-version Web Cookie and iOS Bearer race passed: one 200, one 409, one answer, one operation, version 1');
   } else if (mode === '--ios') {

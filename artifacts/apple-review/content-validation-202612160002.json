@@ -1,0 +1,92 @@
+{
+  "build": "202612160002",
+  "bundle": "com.juxintong.nihongo",
+  "draftRows": 48,
+  "draftCredits": [
+    "Codex（AI 辅助起草）"
+  ],
+  "draftDates": [
+    "2026-12-12"
+  ],
+  "draftSHA256": "0c808d7e7d6a2bd157bce4af81dfa28c016a6a1567524b73397545e7644b75e3",
+  "generatorSHA256": "539b9a64a718276a85386034ec73993fbe0be863c74e798816082603d9c4753e",
+  "courseSHA256": "33abdfad2fe7563af3da1eae0c778db85009ad6edc05b8b3b154d32e924c5a80",
+  "voiceCreditsSHA256": "45fc7ae8dc25c729e113f7b4668490c0c7313f97d383c463e4f5aad14cfce9c7",
+  "byteIdenticalToRebuildInResourcesAndArchive": {
+    "lessons": 24,
+    "examples": 48,
+    "questions": 120,
+    "types": {
+      "助词": 48,
+      "翻译": 48,
+      "选择": 24
+    },
+    "mp3Files": 48
+  },
+  "legacyComparison": {
+    "revision": "63c81f9968fcb6dce2c758647503a50621444b37",
+    "filesSHA256": {
+      "ios/JapaneseSyntaxCoach/Resources/builtin-japanese-syntax.json": "98d0b14f4c7af198a5e54ce91410e2f47790627778d76785559c4eb306e5b4aa",
+      "docs/textbooks/shin-standard-japanese-beginner-lower.json": "0dd3113bbc025fbbea4414ec80930cbc7edba48f27e2e49ed8cce13b1ec4e9a7",
+      "docs/textbooks/shin-standard-japanese-intermediate-upper.json": "e0682dab3da3cdd6076ed0e538f352211e19edf5625c2648aa05f53f9bfdbd4b",
+      "docs/textbooks/shin-standard-japanese-intermediate-lower.json": "e051e920ac2d8f172a20c897b3c257efc0e1b926b5208084acf8345495b017b2"
+    },
+    "stringFields": 12786,
+    "normalization": "NFKC, remove whitespace and Unicode punctuation",
+    "exactExampleMatches": 0,
+    "examplesContainingOrContainedInWholeLegacyFieldBothAtLeast8Chars": 0,
+    "exactScenarioTitleMatches": 0,
+    "exactPromptMatches": 0,
+    "exactHintMatches": 0
+  },
+  "audioSHA256ByExample": {
+    "この席は舞台から近いです。": "8b6a3a345bb24d23d1bef87cce48c1174a0afcd85846e4cb757dd446c95124b1",
+    "この袋は十分でできます。": "ad5330f0d73a1ba10f50b110272452e23452dadf271f70bb0e58f224b8cad65e",
+    "じょうろは青い箱の隣にあります。": "08e469743c2b9c65e8727d347e427a9240940566db910cd2428a1b5f787920ed",
+    "ポケットだけ水色にします。": "d1b989769b0155d3c4b9dfb02470c83e5c0a59fe445ba2869fb02a6a4c72b9a7",
+    "下の棚に水を置いてもいいです。": "d4eab20d4fa739ff5e39e8e95633438251b387d30f1a42d2045720459b5428e0",
+    "丸い紙に鳥の名前を書きます。": "79238e08a43aa2af2607e750b4c35c92e90b59a762f9dc244cb821f5f5d66e50",
+    "乾くと布の色が薄くなります。": "298235b3d00340af0dcedcfebd48ac14c586d658bfb392a29ee67eb7b47bd136",
+    "二匹の猫は布のトンネルで遊びます。": "3935e7fef09625852c137ffcb4e7bd4f4cb045d8bf298c9550441e502dbfddd9",
+    "二時間ごとに画面を確認します。": "233fc54cfdf3ac684aa8faa2f106f782bc90d7d54af1e2052a85c12d23d5973e",
+    "今、池の虫を数えています。": "37e6f05a5be62f4a9f9b298156b310f2d81cebbe83d44c6b3dd8ff84dbbd0b21",
+    "仕上げに銀色のペンを使います。": "afa29a77983534fb7ede6d26d6be00b1fd162996e1d8f1fd4d565b4c603e2f4c",
+    "休憩の後に一緒に読みませんか。": "80249b1bc872eafd2b274977071c838508dadd2b0680aa6f8ff6c73ebd735125",
+    "住所を書いてから封をします。": "4a6eb59e9e3ddd36c48a3131d698a9dd2ec5d2801cdf4e1b9a01a2fb20063978",
+    "入口に紙の星を飾るつもりです。": "7899d6943379be47d9c04dd67439668218c09459d371425ad1e8e7ca7758bae1",
+    "入口のボタンを押してください。": "be306bc83171bb668a20130b4d6faf40c06a55a2b32a90727cfe1dff8673d8bd",
+    "午後は港の人と働きました。": "f3bf3168c472fc06d81e9185f4ca7130b292789db478c3466864cae4b77b2fa5",
+    "受付の奥に白い子猫がいます。": "37b686844c3f7680d36111bb7fc2c9af0e25ad42573c702b9fbcffd37f496685",
+    "台所までベルの音が聞こえます。": "f1d6c1ddc3b44cc767d784e678c3f042503e935c3220886b96bbb37e4c37001a",
+    "台車で傘を運びます。": "00c15ea88fdd12428602705f2f2ce46d95ff9f4335922b8b68c7e07dfaf28367",
+    "名前のある袋を開けてはいけません。": "68ce78d3be2bdaafcefcb06b5fa5cbc7c906abdf41f5e7218bbedb9b3d065a0f",
+    "土が乾いたので水を足します。": "59ca238a0d5d418f60639049281be73cce0b958f89cfcc28e65bd97c24f204f1",
+    "妹も音の編集をします。": "6697d2293edd1ea9365de22de5a2e6874c15c572c7344819a9c967c3021a901d",
+    "小さなライトで足元を照らします。": "223780a374b11ab9449c7e8acf5f4f1e1b233b3cac39607cfdbfce82c48a0d37",
+    "屋上に小さな畑があります。": "2a8febc141ae34bc2f8e386317ddf2edba62fe6b98ef611e2cfa2e25dfd0db9b",
+    "川の道は丘の道より短いです。": "fc8692686c8c9047ac4618963ea9e0666eb32cb6ac3d2fac43562f55e2653740",
+    "布に丸い窓を作ることができます。": "220c20f9b95e5e01fba5102e8241e4807b7451cc106fcd62403371e8aea3f1bc",
+    "帰りは橋の道のほうが楽です。": "546250058e66ce23fcdfa615d76d1cf029553bbfa015a71722984b093f3f51e9",
+    "日曜日だけアラームを切ります。": "3c808eec8d73b626e13890fda389e1ebd750624acc09f2e268f43989d6b03609",
+    "日曜日に写真を入れ替える予定です。": "e195c48a4a02db02b9e0f93a51af38cb4ded1a2d96e4df38eb577c3756a43ac4",
+    "昨日、砂浜で青いひもを拾いました。": "8a4bde3172bfce255be0c6c674e982eb9a28778237571228c29ac33da171471c",
+    "最後に海の詩を読みたいです。": "5e824198fb85218a63dcfe132971c9c2bc6365d1ff36ab72b5b0be6427632d28",
+    "朝の当番は七時半からです。": "45d2657a9fefbf487dc3406c3354a806195366b2f33089d8d03f5df2b901dc4f",
+    "橋を渡ると緑の屋根が見えます。": "5e99727f37b42a210d6328c5b95b6187c5fc962646ad7a64fd7c4b4c90f33841",
+    "残ったご飯で小さなおにぎりを作ります。": "31dcdbce55f3c9e8713bb2cdfa05546c65a66df4fbeca5050452578c2a9e40b2",
+    "温かいお茶と丸いパンを買います。": "244e02f480fea6d9324fa119c4976feb62f8eae37395b1f7c1a15511b10bafe5",
+    "目印の色はオレンジに決めました。": "e84e72ab1a501b0f04c642b3426b1a85c2b0c6a87afcf4cd2fa92563a56b2ab1",
+    "私は朝の放送の係です。": "9a4d1da79feb45b8b544528a80f63ad1698733c2c7addc5df718159033846a59",
+    "窓辺に置いた手袋は誰のですか。": "2e7515f88fba11f99bd49ca7cef6acdc14b01bfe428ca0c0c0099fb02b309cc0",
+    "箱にテープや紙コップを入れます。": "dd2b9d5cba3e6a9d33da8670dedaf5b2712ffd15de0550bb8c03f22a0099d0c8",
+    "花の受付は四時までです。": "edcb4323db9ae78eccdcf3ae49c8a0c3abbf6ec09ded2f4f306df1f7b6f111c8",
+    "花屋の角を右に曲がります。": "87a0896da7f7aed47a4e85fa07fa3e38ec5b4a7a3d7ddfbc223bf09e2d131ae0",
+    "薄い封筒に朝顔の種を入れます。": "938ee1d9927f97513474f9614a10d55fb243b0f44d9c4f3b557386e468ae84e9",
+    "豆のパンを二つください。": "754575d6b71e6c98f3de13ca3726fa1a9dc817f26657b5fafb6c7df44bdf5c25",
+    "赤い席は柱の前にあります。": "87a797b3a537f9d83c57fa67cd971ededd75bca0d1973e61f3f00ce4442ef359",
+    "鈴が付いた鍵を預かっています。": "4fd6b5322c9f766aa89108a25e7d6211ccb18b560296153bc4c607512060e71c",
+    "隣の班に緑の弁当箱を渡します。": "fd6caf228c6b0c662f1380a51a0f7113055efd6be6f27fad4209ac3437899c0c",
+    "風が強いときは苗を中に入れます。": "e917ed2cb53a70a37329f818ca007c26f985b8c29d2c6f33af288d113ebf756b",
+    "黄色い傘を持って交番へ行きます。": "4b8f9dce6b41d1c272d87a00186a7a67859745bc05faba914fe6908fb1f3c8a7"
+  }
+}

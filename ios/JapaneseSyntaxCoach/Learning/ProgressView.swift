@@ -7,7 +7,16 @@ struct LearningProgressView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: HomeVisualStyle.sectionSpacing) {
-                if let state = store.studyState {
+                if let book = store.textbook, !book.isBuiltin {
+                    let progress = store.localProgressByTextbook[book.id] ?? LocalTextbookProgress()
+                    VStack(alignment: .leading, spacing: 12) {
+                        sectionHeader(book.title)
+                        metric("已完成课程", store.textbookCompletedLessonCount(for: book))
+                        metric("总答题次数", progress.totalAttempts)
+                        metric("错误次数", progress.incorrectAttempts)
+                    }
+                    .homeCardStyle()
+                } else if let state = store.studyState {
                     VStack(alignment: .leading, spacing: 12) {
                         sectionHeader("结构化学习统计")
                         metric("总答题次数", state.metrics.totalAttempts)
@@ -20,7 +29,7 @@ struct LearningProgressView: View {
                         Divider().overlay(HomeVisualStyle.accent.opacity(0.12))
                         metric("连续答对", state.metrics.correctStreak)
                         if !state.textbookScopeAvailable {
-                            Text("服务器暂不支持独立教材范围统计。")
+                            Text("服务器暂不支持按课程查看统计。")
                                 .font(.caption)
                                 .foregroundStyle(HomeVisualStyle.secondaryInk)
                                 .padding(.top, 2)
@@ -58,7 +67,7 @@ struct LearningProgressView: View {
                                     Divider().overlay(HomeVisualStyle.accent.opacity(0.12))
                                 }
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text("第 \(lesson.lessonId) 课")
+                                    Text("第 \(TextbookLesson.number(for: lesson.lessonId)) 课")
                                         .font(.headline)
                                         .foregroundStyle(HomeVisualStyle.ink)
                                     Text("已答 \(lesson.answeredCount) 题 · 正确 \(lesson.correctCount) 题")
@@ -99,7 +108,7 @@ struct LearningProgressView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
                         sectionHeader("学习进度")
-                        Text("尚未取得学习进度。请检查网络并刷新；内置教材仍可学习。")
+                        Text("尚未取得学习进度。请检查网络并刷新；内置课程仍可学习。")
                             .font(.subheadline)
                             .foregroundStyle(HomeVisualStyle.secondaryInk)
                     }

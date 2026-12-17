@@ -11,6 +11,15 @@ enum AnswerEvaluator {
         }
     }
 
+    static func optionParts(_ option: String) -> (key: String?, text: String) {
+        let trimmed = option.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let key = trimmed.first, let ascii = key.asciiValue, (65...90).contains(ascii),
+              let delimiter = trimmed.dropFirst().first, delimiter == "：" || delimiter == ":" else {
+            return (nil, trimmed)
+        }
+        return (String(key), String(trimmed.dropFirst(2)).trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
     static func evaluate(question: TextbookQuestion, answer: String) -> LocalEvaluation {
         let normalizedAnswer = normalizeAnswer(answer)
         var variants = [question.answer] + (question.acceptedAnswers ?? [])
@@ -29,11 +38,7 @@ enum AnswerEvaluator {
             variants.append(question.answer.replacingOccurrences(of: "くなかったです", with: "くありませんでした"))
         }
 
-        // The bundled options have unique trimmed texts within each question.
-        // Recover the selected key from submitted text to mirror the website's text OR key check.
-        let selectedKey = question.options?.first(where: {
-            String($0.dropFirst(2)).trimmingCharacters(in: .whitespacesAndNewlines) == answer
-        }).map { String($0.prefix(1)) }
+        let selectedKey = question.options?.lazy.map(optionParts).first(where: { $0.text == answer })?.key
         let accepted = variants.contains { variant in
             normalizeAnswer(variant) == normalizedAnswer ||
                 selectedKey.map { normalizeAnswer(variant) == normalizeAnswer($0) } == true
@@ -76,10 +81,7 @@ enum AnswerEvaluator {
     }
 
     static func expectedAnswer(for question: TextbookQuestion) -> String {
-        guard let option = question.options?.first(where: { $0.hasPrefix("\(question.answer)：") }) else {
-            return question.answer
-        }
-        return String(option.dropFirst(2)).trimmingCharacters(in: .whitespacesAndNewlines)
+        question.options?.lazy.map(optionParts).first(where: { $0.key == question.answer })?.text ?? question.answer
     }
 
     static func errorTags(question: TextbookQuestion, actual: String) -> [String] {
@@ -127,5 +129,31 @@ enum AnswerEvaluator {
             return "答案多了内容：请检查第 \(expectedChars.count + 1) 个字「\(actualChars[expectedChars.count])」附近。"
         }
         return "请逐字对照参考答案，检查助词、活用和句尾形式。"
+    }
+
+    private static let commonParticles = ["は", "が", "を", "に", "で", "へ", "と", "から", "まで", "より", "も", "の", "か"]
+
+    /// Builds a non-spoiler structural clue (chunk count + key particles) aligned with `/api/generate-hint`.
+    static func skeletonHint(for question: TextbookQuestion) -> String {
+        let baseHint = question.hint.trimmingCharacters(in: .whitespacesAndNewlines)
+        let target = expectedAnswer(for: question)
+        let chunks = WordTokenizer.tokenize(target)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        let particles = commonParticles.filter { target.contains($0) }
+
+        var parts: [String] = []
+        if !baseHint.isEmpty {
+            parts.append(baseHint)
+        }
+        if chunks.count > 1 {
+            parts.append("参考词块数：约 \(chunks.count) 组")
+        }
+        if !particles.isEmpty && question.type != "助词" && question.type != "选择" {
+            parts.append("留意助词：\(particles.prefix(4).joined(separator: " / "))")
+        }
+        return parts.isEmpty
+            ? "先回忆句型骨架，再确认主语助词和句尾肯定/否定形式。"
+            : parts.joined(separator: "；")
     }
 }

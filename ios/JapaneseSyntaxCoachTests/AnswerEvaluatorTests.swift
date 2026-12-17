@@ -30,6 +30,22 @@ final class AnswerEvaluatorTests: XCTestCase {
         XCTAssertEqual(wrong.verdict, "incorrect")
     }
 
+    @MainActor
+    func testDownloadableOptionsPreserveTextAndGradeLabeledKeys() throws {
+        for (options, expected, correctText) in [
+            ([" は ", "が"], "は", "は"),
+            (["Aチーム", "Bチーム"], "Aチーム", "Aチーム"),
+            (["A: 学生です。", "B: 先生です。"], "A", "学生です。")
+        ] {
+            let question = try makeQuestion(answer: expected, type: "选择", options: options)
+            let submitted = QuestionView.submittedOptionText(options[0])
+            XCTAssertEqual(submitted, correctText)
+            XCTAssertEqual(AnswerEvaluator.expectedAnswer(for: question), correctText)
+            XCTAssertTrue(AnswerEvaluator.evaluate(question: question, answer: submitted).isCorrect)
+            XCTAssertFalse(AnswerEvaluator.evaluate(question: question, answer: QuestionView.submittedOptionText(options[1])).isCorrect)
+        }
+    }
+
     func testOptionSimilarityUsesDisplayTextAboveAndBelowThreshold() throws {
         let question = try makeQuestion(answer: "A", type: "选择", options: ["A：私は学生です。", "B：私は先生です。"])
         for (answer, verdict) in [("私は学生だよ。", "needs_fix"), ("あいうえおか。", "incorrect")] {
@@ -64,8 +80,8 @@ final class AnswerEvaluatorTests: XCTestCase {
 
     @MainActor
     func testBundledOptionTextsAreUniqueAndGradeByTextOrKey() throws {
-        let questions = try TextbookRepository.loadBundled().textbook.questions.filter { $0.options != nil }
-        XCTAssertEqual(questions.count, 210)
+        let questions = try TextbookRepository.loadBundled().course.questions.filter { $0.options != nil }
+        XCTAssertEqual(questions.count, 72)
         for question in questions {
             let options = try XCTUnwrap(question.options)
             let texts = options.map(QuestionView.submittedOptionText)
@@ -177,12 +193,12 @@ final class AnswerEvaluatorTests: XCTestCase {
 
     @MainActor
     func testBundledQuestionOrderAndTwentyQuestionLimit() throws {
-        let textbook = try TextbookRepository.loadBundled().textbook
+        let textbook = try TextbookRepository.loadBundled().course
         XCTAssertEqual(textbook.lessons.count, 24)
         let rank = ["选择": 0, "助词": 1, "翻译": 2, "问答": 3]
         for lesson in textbook.lessons {
             let questions = LearningStore.orderedQuestions(for: lesson.id, in: textbook)
-            XCTAssertEqual(questions.count, 20)
+            XCTAssertEqual(questions.count, min(20, textbook.questions.filter { $0.lessonId == lesson.id }.count))
             let ranks = questions.map { rank[$0.type] ?? 99 }
             XCTAssertEqual(ranks, ranks.sorted())
         }

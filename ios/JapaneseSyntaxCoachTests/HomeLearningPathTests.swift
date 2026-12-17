@@ -295,7 +295,7 @@ final class HomeLearningPathTests: XCTestCase {
         )
         XCTAssertTrue(unavailable.reviews.isVisible)
         XCTAssertNil(unavailable.reviews.dueCount)
-        XCTAssertEqual(unavailable.reviews.message, "尚未取得云端复习计划。可先学习内置教材。")
+        XCTAssertEqual(unavailable.reviews.message, "尚未取得云端复习计划。可先学习内置课程。")
 
         let noneDue = try decodeStudyState(dueIDs: [], lessons: [])
         let empty = HomeLearningPath.make(
@@ -366,7 +366,7 @@ final class HomeLearningPathTests: XCTestCase {
 }
 
 private func decodeTextbook(lessons: [String], questions: [String]) throws -> Textbook {
-    let json = #"{"id":"builtin-japanese-syntax","title":"内置教材","lessons":[\#(lessons.joined(separator: ", "))],"questions":[\#(questions.joined(separator: ", "))]}"#
+    let json = #"{"id":"builtin-japanese-syntax","title":"内置课程","lessons":[\#(lessons.joined(separator: ", "))],"questions":[\#(questions.joined(separator: ", "))]}"#
     return try JSONDecoder().decode(Textbook.self, from: Data(json.utf8))
 }
 

@@ -7,11 +7,13 @@ const source = async (path) => readFile(new URL(path, root), 'utf8');
 
 test('LearningStore routes all learning API calls through its injected base URL', async () => {
   const store = await source('ios/JapaneseSyntaxCoach/Learning/LearningStore.swift');
+  const requests = await source('ios/JapaneseSyntaxCoach/Learning/LearningRequests.swift');
   assert.match(store, /apiBaseURL:\s*URL\s*=\s*AppConfiguration\.webURL/);
-  assert.match(store, /apiBaseURL\.appendingPathComponent\("api\/study-state"\)/);
-  assert.match(store, /apiBaseURL\.appendingPathComponent\("api\/record-answer"\)/);
-  assert.match(store, /apiBaseURL\.appendingPathComponent\("api\/account\/delete"\)/);
-  assert.doesNotMatch(store, /AppConfiguration\.webURL\.appendingPathComponent\("api\/(?:study-state|record-answer|account\/delete)"\)/);
+  assert.match(store, /LearningRequests\(api: api, baseURL: apiBaseURL\)/);
+  assert.match(requests, /baseURL\.appendingPathComponent\("api\/study-state"\)/);
+  assert.match(requests, /baseURL\.appendingPathComponent\("api\/record-answer"\)/);
+  assert.match(store, /requests\.baseURL\.appendingPathComponent\("api\/account\/delete"\)/);
+  assert.doesNotMatch(store + requests, /AppConfiguration\.webURL\.appendingPathComponent\("api\/(?:study-state|record-answer|account\/delete)"\)/);
 });
 
 test('dual-client XCTest project is isolated and runner enforces fixed local targets', async () => {

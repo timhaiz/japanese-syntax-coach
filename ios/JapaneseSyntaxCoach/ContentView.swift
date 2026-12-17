@@ -7,6 +7,7 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding = false
     @State private var selectedTab = 0
+    @State private var practiceStackID = UUID()
 
     init(auth: AuthSessionStore, learning: LearningStore, storeKit: StoreKitManager) {
         self.auth = auth
@@ -24,15 +25,21 @@ struct ContentView: View {
                         HomeView(
                             store: learning,
                             membership: storeKit.membership?.status ?? .free,
-                            onSelectTab: { selectedTab = $0 }
+                            onSelectTab: { tab in
+                                if tab == 1 { practiceStackID = UUID() }
+                                selectedTab = tab
+                            }
                         )
                     }
+                    .id(learning.textbook?.id)
                     .tabItem { Label("首页", systemImage: "house") }
                     .tag(0)
-                    NavigationStack { TextbookView(store: learning) }
-                        .tabItem { Label("课程", systemImage: "book") }
+                    NavigationStack { PracticeEntryView(store: learning) }
+                        .id(practiceStackID)
+                        .tabItem { Label("练习", systemImage: "checklist") }
                         .tag(1)
                     NavigationStack { MistakesView(store: learning) }
+                        .id(learning.textbook?.id)
                         .tabItem { Label("错题本", systemImage: "exclamationmark.bubble") }
                         .tag(2)
                     NavigationStack {
@@ -71,6 +78,7 @@ struct ContentView: View {
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active, auth.phase == .signedIn {
+                learning.refreshReviewReminder()
                 Task {
                     await learning.loadStudyState()
                     await learning.retryPending()

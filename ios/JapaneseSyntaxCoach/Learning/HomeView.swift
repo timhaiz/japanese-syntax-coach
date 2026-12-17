@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct HomeView: View {
     @ObservedObject var store: LearningStore
@@ -20,14 +19,31 @@ struct HomeView: View {
         let model = HomeLearningPath.make(
             textbook: store.textbook,
             textbookError: store.textbookError,
-            studyState: store.studyState,
+            studyState: store.textbook?.isBuiltin == true ? store.studyState : nil,
             syncState: store.syncState,
             pendingCount: store.pendingCount,
             isShowingCachedStudyState: store.isShowingCachedStudyState
         )
         ScrollView {
             VStack(alignment: .leading, spacing: HomeVisualStyle.sectionSpacing) {
-                appHeader(model)
+                appHeader
+                TimelineView(.everyMinute) { context in
+                    let daily = store.dailyPractice.summary(at: context.date)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Label("今日目标", systemImage: daily.answered >= daily.goal ? "checkmark.circle.fill" : "target")
+                            Spacer()
+                            Text("\(daily.answered) / \(daily.goal) 题")
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        SwiftUI.ProgressView(value: Double(min(daily.answered, daily.goal)), total: Double(daily.goal))
+                            .tint(HomeVisualStyle.accent)
+                        Label("连续学习 \(daily.streak) 天", systemImage: "flame")
+                            .font(.footnote)
+                            .foregroundStyle(HomeVisualStyle.secondaryInk)
+                    }
+                    .homeCardStyle()
+                }
                 content(model)
             }
             .padding(HomeVisualStyle.screenPadding)
@@ -36,18 +52,24 @@ struct HomeView: View {
         .foregroundStyle(HomeVisualStyle.ink)
         .tint(HomeVisualStyle.accent)
         .toolbarColorScheme(.light, for: .navigationBar)
-        .navigationTitle("日句")
+        .navigationTitle(AppConfiguration.displayName)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button {
+                    onSelectTab?(1)
+                } label: {
+                    Label("练习", systemImage: "checklist")
+                        .labelStyle(.titleAndIcon)
+                }
+                .accessibilityIdentifier("homePracticeEntry")
+            }
+        }
         .refreshable { await Self.refresh(store) }
     }
 
-    private func appHeader(_ model: HomeScreenModel) -> some View {
-        let currentLessonId: Int = {
-            if case .ready(let preview) = model.content {
-                return preview.lessonID
-            }
-            return store.activeCurrentLesson()?.id ?? 1
-        }()
+    private var appHeader: some View {
+        let currentLessonId = store.activeCurrentLesson()?.id ?? 1
         let initial = store.userEmail?.trimmingCharacters(in: .whitespacesAndNewlines).first.map { String($0).uppercased() } ?? "N"
 
         return HStack(spacing: 10) {
@@ -75,7 +97,7 @@ struct HomeView: View {
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("句型通")
+                Text(AppConfiguration.displayName)
                     .font(.headline.weight(.bold))
                     .foregroundStyle(HomeVisualStyle.ink)
                 Text("主动输出 · 日语句型训练")
@@ -85,7 +107,7 @@ struct HomeView: View {
 
             Spacer(minLength: 4)
 
-            Text("第 \(currentLessonId) 课")
+            Text("第 \(TextbookLesson.number(for: currentLessonId)) 课")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(HomeVisualStyle.accentInk)
                 .padding(.horizontal, 10)
@@ -139,46 +161,6 @@ struct HomeView: View {
 
     @ViewBuilder
     private func content(_ model: HomeScreenModel) -> some View {
-        if let textbook = store.textbook {
-            TextbookSwitcherCard(
-                textbook: textbook,
-                progressPercent: store.textbookProgressPercent(for: textbook),
-                store: store
-            )
-        }
-
-        NavigationLink {
-            FreeTextbookLibraryView(store: store)
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "books.vertical.fill")
-                    .foregroundStyle(HomeVisualStyle.accentInk)
-                    .frame(width: 36, height: 36)
-                    .background(HomeVisualStyle.mint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("免费教材库")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(HomeVisualStyle.ink)
-                    Text("三本免费教材，下载后即可学习")
-                        .font(.caption)
-                        .foregroundStyle(HomeVisualStyle.secondaryInk)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(HomeVisualStyle.secondaryInk)
-            }
-            .padding(14)
-            .background(HomeVisualStyle.card, in: RoundedRectangle(cornerRadius: HomeVisualStyle.cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: HomeVisualStyle.cornerRadius, style: .continuous)
-                    .stroke(HomeVisualStyle.accent.opacity(0.2), lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("homeFreeTextbookLibrary")
-        .accessibilityLabel("打开免费教材库")
-
         if let summary = store.lessonSummary, let textbook = store.textbook {
             lessonSummaryCard(summary, textbook: textbook)
         }
@@ -187,7 +169,7 @@ struct HomeView: View {
         case .loading:
             SwiftUI.ProgressView()
                 .tint(HomeVisualStyle.accent)
-            Text("正在加载内置教材…")
+            Text("正在加载内置课程…")
                 .font(.subheadline)
                 .foregroundStyle(HomeVisualStyle.secondaryInk)
         case .failed(let message):
@@ -202,33 +184,24 @@ struct HomeView: View {
             .tint(HomeVisualStyle.accent)
             .foregroundStyle(HomeVisualStyle.accentInk)
             .accessibilityIdentifier("homeTextbookReload")
-            .accessibilityLabel("重新加载教材")
+            .accessibilityLabel("重新加载课程")
         case .emptyLessons:
-            Text("教材暂无课程。")
+            Text("暂无可用课程。")
                 .font(.subheadline)
                 .foregroundStyle(HomeVisualStyle.secondaryInk)
         case .ready(let preview):
             if let textbook = store.textbook,
-               let lesson = store.activeCurrentLesson() ?? HomeLearningPath.currentLesson(in: textbook, studyState: store.studyState) {
+               let lesson = store.activeCurrentLesson() {
                 learningHero(preview, lesson: lesson, textbook: textbook)
                 quickPracticeButtons(textbook: textbook, currentLesson: lesson)
                 progressSummary(preview, lesson: lesson, textbook: textbook)
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("本课路径")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(HomeVisualStyle.accent)
-                        Text("先学句型，再开始练习")
-                            .font(.title3.weight(.bold))
-                            .accessibilityAddTraits(.isHeader)
-                    }
-                    Spacer(minLength: 8)
-                    NavigationLink {
-                        TextbookView(store: store)
-                    } label: {
-                        Text("课程地图 →").font(.caption.weight(.semibold))
-                            .frame(minHeight: 44)
-                    }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("本课路径")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(HomeVisualStyle.accent)
+                    Text("先学句型，再开始练习")
+                        .font(.title3.weight(.bold))
+                        .accessibilityAddTraits(.isHeader)
                 }
                 lessonCard(preview, lesson: lesson, textbook: textbook)
             }
@@ -244,7 +217,7 @@ struct HomeView: View {
 
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(summary.replayed ? "本课错题已重练" : "第 \(summary.lessonId) 课已完成")
+                Text(summary.replayed ? "本课错题已重练" : "第 \(TextbookLesson.number(for: summary.lessonId)) 课已完成")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(HomeVisualStyle.accentInk)
                     .padding(.horizontal, 10)
@@ -293,7 +266,7 @@ struct HomeView: View {
                     NavigationLink {
                         LessonGrammarDetailView(store: store, textbook: textbook, lesson: nextLesson)
                     } label: {
-                        Text("进入第 \(nextLesson.id) 课")
+                        Text("进入第 \(nextLesson.number) 课")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(HomeVisualStyle.card)
                             .frame(maxWidth: .infinity)
@@ -544,14 +517,14 @@ struct HomeView: View {
             LessonGrammarDetailView(store: store, textbook: textbook, lesson: lesson)
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: "book.pages.fill")
+                Image(systemName: "checkmark.circle")
                     .font(.headline.weight(.semibold))
                     .foregroundStyle(HomeVisualStyle.accentInk)
                     .frame(width: 42, height: 42)
                     .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(lesson.grammar.isEmpty ? "开始第 \(lesson.id) 课练习" : "学习第 \(lesson.id) 课句型")
+                    Text(lesson.grammar.isEmpty ? "开始第 \(lesson.number) 课练习" : "学习第 \(lesson.number) 课句型")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(HomeVisualStyle.ink)
                     Text("\(lesson.title) · \(lesson.grammar.count) 个句型 / \(qCount) 道练习")
@@ -604,7 +577,7 @@ struct HomeView: View {
         let overall = store.textbookProgressPercent(for: textbook)
         return HStack(alignment: .top, spacing: 8) {
             summaryItem("\(progress)%", label: "本课进度")
-            summaryItem("第 \(lesson.id) 课", label: "继续学习")
+            summaryItem("第 \(lesson.number) 课", label: "继续学习")
             summaryItem("\(overall)%", label: "整体掌握")
         }
         .padding(.vertical, 18)
@@ -627,13 +600,13 @@ struct HomeView: View {
         let qCount = LearningStore.orderedQuestions(for: lesson.id, in: textbook).count
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
-                Text(String(format: "%02d", lesson.id))
+                Text(String(format: "%02d", lesson.number))
                     .font(.title3.weight(.bold)).monospacedDigit()
                     .foregroundStyle(HomeVisualStyle.accent)
                     .frame(minWidth: 48, minHeight: 52)
                     .background(HomeVisualStyle.mint, in: RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("第 \(lesson.id) 课 · 句型训练")
+                    Text("第 \(lesson.number) 课 · 句型训练")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(HomeVisualStyle.accent)
                     Text(lesson.title)
@@ -650,7 +623,7 @@ struct HomeView: View {
                 Text("本课暂无可预览的句型。")
                     .font(.body)
                     .foregroundStyle(HomeVisualStyle.ink)
-                    .accessibilityLabel("第 \(lesson.id) 课句型暂不可预览")
+                    .accessibilityLabel("第 \(lesson.number) 课句型暂不可预览")
             } else {
                 Text(lesson.grammar.map(\.pattern).joined(separator: " · "))
                     .font(.subheadline)
@@ -681,7 +654,7 @@ struct HomeView: View {
                 .buttonStyle(.borderedProminent)
                 .tint(HomeVisualStyle.accent)
                 .accessibilityIdentifier("homePatternPreview")
-                .accessibilityLabel("查看第 \(lesson.id) 课句型")
+                .accessibilityLabel("查看第 \(lesson.number) 课句型")
             }
             practiceLink(lesson, textbook: textbook)
         }
@@ -712,7 +685,7 @@ struct HomeView: View {
         .buttonStyle(.bordered)
         .tint(HomeVisualStyle.accent)
         .accessibilityIdentifier("homeLessonPractice")
-        .accessibilityLabel("开始或继续第 \(lesson.id) 课练习")
+        .accessibilityLabel("开始或继续第 \(lesson.number) 课练习")
     }
 
     private func reviewSection(_ reviews: HomeReviewSection, textbook: Textbook) -> some View {
@@ -745,7 +718,7 @@ struct HomeView: View {
                 NavigationLink {
                     LessonView(store: store, lesson: lesson, questions: questions, mode: "review")
                 } label: {
-                    Text("复习第 \(entry.lessonID) 课")
+                    Text("复习第 \(TextbookLesson.number(for: entry.lessonID)) 课")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(HomeVisualStyle.accentInk)
                         .frame(maxWidth: .infinity)
@@ -753,309 +726,7 @@ struct HomeView: View {
                 .buttonStyle(.bordered)
                 .tint(HomeVisualStyle.accent)
                 .accessibilityIdentifier("homeReview-\(entry.lessonID)")
-                .accessibilityLabel("复习第 \(entry.lessonID) 课")
-            }
-        }
-    }
-}
-
-struct TextbookSwitcherCard: View {
-    let textbook: Textbook
-    let progressPercent: Int
-    @ObservedObject var store: LearningStore
-
-    var body: some View {
-        NavigationLink {
-            TextbookLibraryView(store: store)
-        } label: {
-            HStack(spacing: 14) {
-                TextbookCoverBadge(textbook: textbook, size: 52)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("当前教材")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(HomeVisualStyle.accentInk)
-                    Text(textbook.title)
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(HomeVisualStyle.ink)
-                        .lineLimit(1)
-                    Text("学习进度 \(progressPercent)%")
-                        .font(.caption)
-                        .foregroundStyle(HomeVisualStyle.secondaryInk)
-                }
-
-                Spacer(minLength: 8)
-
-                Text("教材库 →")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(HomeVisualStyle.accentInk)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(HomeVisualStyle.mint, in: Capsule())
-            }
-            .padding(14)
-            .background(HomeVisualStyle.card, in: RoundedRectangle(cornerRadius: HomeVisualStyle.cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: HomeVisualStyle.cornerRadius, style: .continuous)
-                    .stroke(HomeVisualStyle.accent.opacity(0.22), lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("homeTextbookSwitcher")
-        .accessibilityLabel("当前教材：\(textbook.title)，学习进度 \(progressPercent)%，点击打开教材库")
-    }
-}
-
-struct TextbookCoverBadge: View {
-    let textbook: Textbook
-    var size: CGFloat = 56
-
-    private var coverAssetName: String {
-        if textbook.cover?.contains("lower") == true || textbook.title.contains("下册") || textbook.title.contains("下") {
-            return "TextbookCoverBeginnerLower"
-        }
-        return "TextbookCoverBeginner"
-    }
-
-    var body: some View {
-        Image(coverAssetName)
-            .resizable()
-            .scaledToFill()
-            .frame(width: size, height: size * 1.32)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(HomeVisualStyle.border, lineWidth: 1)
-            )
-            .shadow(color: .black.opacity(0.08), radius: 3, x: 0, y: 1)
-            .accessibilityHidden(true)
-    }
-}
-
-struct TextbookLibraryView: View {
-    @ObservedObject var store: LearningStore
-    @Environment(\.dismiss) private var dismiss
-    @State private var query = ""
-    @State private var isImportingFile = false
-    @State private var importMessage: String?
-    @State private var importIsError = false
-
-    private var filteredTextbooks: [Textbook] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !trimmed.isEmpty else { return store.textbooks }
-        return store.textbooks.filter { item in
-            let fields = [item.title, item.displaySubtitle, item.displayLevel] + item.displayTags
-            return fields.contains { $0.lowercased().contains(trimmed) }
-        }
-    }
-
-    private var activeLearningCount: Int {
-        store.textbooks.filter { item in
-            item.id == store.selectedTextbookId || store.textbookProgressPercent(for: item) > 0
-        }.count
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(HomeVisualStyle.secondaryInk)
-                    TextField("搜索教材名称、级别或标签", text: $query)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("textbookSearchField")
-                    if !query.isEmpty {
-                        Button {
-                            query = ""
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(HomeVisualStyle.secondaryInk)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("清空搜索")
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-                .background(HomeVisualStyle.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(HomeVisualStyle.border, lineWidth: 1)
-                )
-
-                HStack {
-                    Text("当前 \(activeLearningCount) 本教材正在学习")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(HomeVisualStyle.secondaryInk)
-                    Spacer()
-                    Text("共 \(store.textbooks.count) 本")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(HomeVisualStyle.accentInk)
-                }
-
-                if let importMessage {
-                    Text(importMessage)
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(importIsError ? Color.red : HomeVisualStyle.accentInk)
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            importIsError ? Color.red.opacity(0.08) : HomeVisualStyle.mint,
-                            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        )
-                        .accessibilityIdentifier("textbookImportStatus")
-                }
-
-                if filteredTextbooks.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("没有找到匹配的教材")
-                            .font(.headline)
-                            .foregroundStyle(HomeVisualStyle.ink)
-                        Text("请尝试其他关键词，或点击右上角菜单导入自定义教材 JSON。")
-                            .font(.subheadline)
-                            .foregroundStyle(HomeVisualStyle.secondaryInk)
-                    }
-                    .homeCardStyle()
-                } else {
-                    ForEach(filteredTextbooks, id: \.id) { item in
-                        textbookCard(item)
-                    }
-                }
-            }
-            .padding(HomeVisualStyle.screenPadding)
-        }
-        .homeScreenChrome()
-        .navigationTitle("教材库")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button {
-                        isImportingFile = true
-                    } label: {
-                        Label("导入教材 JSON", systemImage: "square.and.arrow.down")
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(HomeVisualStyle.ink)
-                }
-                .accessibilityLabel("更多教材操作")
-                .accessibilityIdentifier("textbookLibraryMoreMenu")
-            }
-        }
-        .fileImporter(
-            isPresented: $isImportingFile,
-            allowedContentTypes: [.json],
-            allowsMultipleSelection: false
-        ) { result in
-            handleFileImport(result)
-        }
-    }
-
-    private func textbookCard(_ item: Textbook) -> some View {
-        let selected = item.id == store.selectedTextbookId
-        let progress = store.textbookProgressPercent(for: item)
-        let completedLessons = store.textbookCompletedLessonCount(for: item)
-
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 14) {
-                TextbookCoverBadge(textbook: item, size: 58)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
-                        Text(item.displayLevel)
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(HomeVisualStyle.accentInk)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(HomeVisualStyle.mint, in: Capsule())
-
-                        Text(item.isBuiltin ? "内置" : "自定义导入")
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(HomeVisualStyle.secondaryInk)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(HomeVisualStyle.canvas, in: Capsule())
-                    }
-
-                    Text(item.title)
-                        .font(.headline)
-                        .foregroundStyle(HomeVisualStyle.ink)
-
-                    Text(item.displaySubtitle)
-                        .font(.caption)
-                        .foregroundStyle(HomeVisualStyle.secondaryInk)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    HStack(spacing: 10) {
-                        Text("\(item.lessons.count) 课")
-                        Text("·")
-                        Text("\(item.questions.count) 题")
-                        Text("·")
-                        Text("已完成 \(completedLessons) 课")
-                    }
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(HomeVisualStyle.secondaryInk)
-                }
-            }
-
-            SwiftUI.ProgressView(value: Double(progress), total: 100)
-                .tint(HomeVisualStyle.accent)
-
-            HStack {
-                Text("学习进度 \(progress)%")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(HomeVisualStyle.secondaryInk)
-
-                Spacer()
-
-                Button {
-                    store.selectTextbook(item.id)
-                    dismiss()
-                } label: {
-                    Text(selected ? "学习中" : "开始学习")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(selected ? .white : HomeVisualStyle.accentInk)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                        .background(
-                            selected ? HomeVisualStyle.accent : HomeVisualStyle.mint,
-                            in: Capsule()
-                        )
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("selectTextbook-\(item.id)")
-            }
-        }
-        .homeCardStyle(
-            borderColor: selected ? HomeVisualStyle.accent : HomeVisualStyle.accent.opacity(0.18)
-        )
-    }
-
-    private func handleFileImport(_ result: Result<[URL], Error>) {
-        switch result {
-        case .failure:
-            importIsError = true
-            importMessage = "未选择有效的教材文件。"
-        case .success(let urls):
-            guard let url = urls.first else { return }
-            let accessed = url.startAccessingSecurityScopedResource()
-            defer {
-                if accessed { url.stopAccessingSecurityScopedResource() }
-            }
-            do {
-                let rawData = try Data(contentsOf: url)
-                guard let rawText = String(data: rawData, encoding: .utf8) else {
-                    throw TextbookImportError.invalidJSON
-                }
-                let imported = try store.importTextbook(from: rawText)
-                importIsError = false
-                importMessage = "已导入《\(imported.title)》，共 \(imported.lessons.count) 课 \(imported.questions.count) 题。"
-            } catch {
-                importIsError = true
-                importMessage = error.localizedDescription
+                .accessibilityLabel("复习第 \(TextbookLesson.number(for: entry.lessonID)) 课")
             }
         }
     }

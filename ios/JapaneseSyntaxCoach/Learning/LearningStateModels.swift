@@ -15,12 +15,12 @@ struct AnswerSubmission {
     let evaluation: LocalEvaluation
     let mode: String
 
-    func pendingAnswer(clientRequestId: String = UUID().uuidString, expectedMistakeVersion: Int? = nil) -> PendingAnswer {
+    func pendingAnswer(clientRequestId: String = UUID().uuidString, expectedMistakeVersion: Int? = nil, questionLimit: Int = 20) -> PendingAnswer {
         PendingAnswer(
             textbookId: "builtin-japanese-syntax",
             questionId: question.id,
             lessonId: question.lessonId,
-            questionLimit: 20,
+            questionLimit: questionLimit,
             answer: answer,
             correct: evaluation.isCorrect,
             verdict: evaluation.verdict,
@@ -190,6 +190,7 @@ struct StudyState: Codable, Equatable {
     let textbookId: String
     let textbookScopeAvailable: Bool
     let dueQuestionIds: [String]
+    let reviewSchedule: [ScheduledReview]?
     let lessons: [StudyLessonProgress]
     let knowledgePoints: [JSONValue]
     let metrics: StudyMetrics
@@ -226,7 +227,8 @@ struct StudyState: Codable, Equatable {
         if mistakeStateAvailable == true {
             guard let rows = validatedMistakeStates else { return nil }
             let canonicalIDs = Set(textbook.questions.map(\.id))
-            guard rows.allSatisfy({ canonicalIDs.contains($0.questionId) }) else { return nil }
+            // A second device may already have an appended scene release.
+            guard rows.allSatisfy({ canonicalIDs.contains($0.questionId) || $0.questionId.range(of: #"^S[1-9][0-9]{2,}-[A-Za-z0-9-]+$"#, options: .regularExpression) != nil }) else { return nil }
             return rows.filter(\.isMistake).compactMap { row in textbook.questions.first { $0.id == row.questionId } }
         }
         guard legacyProgressAvailable,
@@ -244,7 +246,7 @@ struct StudyState: Codable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case textbookId, textbookScopeAvailable, dueQuestionIds, lessons, knowledgePoints, metrics
+        case textbookId, textbookScopeAvailable, dueQuestionIds, reviewSchedule, lessons, knowledgePoints, metrics
         case legacyProgressAvailable, legacyProgress, mistakeStateAvailable, mistakeStates
     }
 
@@ -253,6 +255,7 @@ struct StudyState: Codable, Equatable {
         textbookId = try container.decode(String.self, forKey: .textbookId)
         textbookScopeAvailable = try container.decode(Bool.self, forKey: .textbookScopeAvailable)
         dueQuestionIds = try container.decode([String].self, forKey: .dueQuestionIds)
+        reviewSchedule = try? container.decodeIfPresent([ScheduledReview].self, forKey: .reviewSchedule)
         lessons = try container.decode([StudyLessonProgress].self, forKey: .lessons)
         knowledgePoints = try container.decode([JSONValue].self, forKey: .knowledgePoints)
         metrics = try container.decode(StudyMetrics.self, forKey: .metrics)
@@ -261,6 +264,22 @@ struct StudyState: Codable, Equatable {
         mistakeStateAvailable = try container.decodeIfPresent(Bool.self, forKey: .mistakeStateAvailable)
         mistakeStates = try container.decodeIfPresent([JSONValue].self, forKey: .mistakeStates)
     }
+}
+
+struct ScheduledReview: Codable, Equatable {
+    let questionId: String
+    let dueAt: String
+
+    var dueDate: Date? {
+        Self.fractionalDate.date(from: dueAt) ?? Self.wholeSecondDate.date(from: dueAt)
+    }
+
+    private static let fractionalDate: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions.insert(.withFractionalSeconds)
+        return formatter
+    }()
+    private static let wholeSecondDate = ISO8601DateFormatter()
 }
 
 struct StudyLessonProgress: Codable, Equatable, Identifiable {

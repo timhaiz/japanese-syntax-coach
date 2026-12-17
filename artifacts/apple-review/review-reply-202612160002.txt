@@ -1,0 +1,13 @@
+Hello App Review Team,
+
+Thank you for your December 14 feedback on Guideline 2.1. Please reassess whether the mainland China documentation requirement for book or magazine apps applies to 日句, build 202612160002.
+
+We removed the library and the ability to browse, import, download or remotely update course packages. The Practice tab (练习) now opens an interactive exercise screen. Sign in with the review account and tap 开始练习 · 5 题 to answer questions, 听写组句 to rebuild a spoken sentence, or 例句与用法 to see its usage. No subscription is needed to progress through the scenarios.
+
+The attached Content-Origin-202612160002.pdf documents the complete built-in exercise set. Pages 2–25 trace all 24 everyday scenarios and 48 examples to our dated, AI-assisted working manuscript, including translations, teaching notes and distractors. Our build script creates two questions per example and a sentence-selection question per scenario, for 120 questions. Listening exercises reuse these sentences.
+
+Pages 26–28 show the app screens and map all 48 audio files to their source sentences. We synthesized them with Open JTalk using the NIT ATR503 M001 voice, credited under CC BY 3.0. Rebuilding the practice data and synthesizing the audio again produced byte-for-byte matches with the archived build. Member AI features provide answer-specific grading and study suggestions.
+
+This record explains how the app's exercises were created. If you still consider a specific item to be book or magazine content, could you identify the screen or example and the documentation needed for it?
+
+Thank you.

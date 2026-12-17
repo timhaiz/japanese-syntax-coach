@@ -31,7 +31,7 @@ struct LessonView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: HomeVisualStyle.sectionSpacing) {
                 if currentQuestions.isEmpty {
-                    Text("本课暂无可用题目，请返回教材重试。")
+                    Text("本课暂无可用题目，请返回课程重试。")
                         .font(.subheadline)
                         .foregroundStyle(HomeVisualStyle.secondaryInk)
                         .homeCardStyle()
@@ -95,7 +95,7 @@ struct LessonView: View {
         case "review":
             return "综合复习"
         default:
-            return "第 \(lesson.id) 课"
+            return "第 \(lesson.number) 课"
         }
     }
 
@@ -123,7 +123,7 @@ struct LessonView: View {
 
             Text(
                 store.textbook?.isBuiltin == false
-                    ? "当前自定义教材进度已保存在本机。"
+                    ? "本课程的学习进度已保存在本机。"
                     : (store.pendingCount > 0 ? "答案仍有待同步；云端完成状态将在服务器确认后更新。" : "云端统计以服务器返回的学习进度为准。")
             )
             .font(.subheadline)
@@ -201,7 +201,8 @@ struct LessonView: View {
         let effectiveFeedback = aiGrade?.explanation ?? evaluation.feedback
         let effectiveExpected = aiGrade?.correctedAnswer ?? evaluation.expectedAnswer
         let effectiveTags = aiGrade?.errorTags ?? evaluation.errorTags
-        let gradingSourceLabel = aiGrade?.source == "ai" ? "AI 智能判分" : "本机规则评分"
+        let isAISource = aiGrade?.source == "ai" || aiGrade?.source == "ai-cache"
+        let gradingSourceLabel = isAISource ? "AI 智能判分" : "本机规则评分"
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -257,7 +258,7 @@ struct LessonView: View {
                         .textSelection(.enabled)
                     Spacer()
                     Button {
-                        JapaneseSpeechPlayer.shared.speak(effectiveExpected)
+                        JapaneseSpeechPlayer.shared.speak(effectiveExpected, textbookID: store.textbook?.id)
                     } label: {
                         Label("朗读", systemImage: "speaker.wave.2")
                             .font(.caption.weight(.semibold))

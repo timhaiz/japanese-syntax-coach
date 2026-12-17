@@ -115,7 +115,7 @@ enum HomeLearningPath {
                 isVisible: true,
                 dueCount: nil,
                 entries: [],
-                message: "尚未取得云端复习计划。可先学习内置教材。"
+                message: "尚未取得云端复习计划。可先学习内置课程。"
             )
         }
         return HomeReviewSection(

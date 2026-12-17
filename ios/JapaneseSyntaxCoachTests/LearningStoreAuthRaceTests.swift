@@ -84,7 +84,7 @@ final class LearningStoreAuthRaceTests: XCTestCase {
         }
         defer { store.clearUserScopedData() }
         await store.loadStudyState()
-        let question = try JSONDecoder().decode(TextbookQuestion.self, from: Data(#"{"id":"L01-Q001","lessonId":1,"type":"选择","prompt":"p","answer":"a","hint":"h"}"#.utf8))
+        let question = try JSONDecoder().decode(TextbookQuestion.self, from: Data(#"{"id":"S101-01-P","lessonId":101,"type":"选择","prompt":"p","answer":"a","hint":"h"}"#.utf8))
         let evaluation = LocalEvaluation(verdict: "incorrect", isCorrect: false, expectedAnswer: "a", feedback: "retry", errorTags: [], knowledgeTags: [])
 
         let saved = await store.submit(AnswerSubmission(question: question, answer: "b", evaluation: evaluation, mode: "lesson"))
@@ -101,7 +101,7 @@ final class LearningStoreAuthRaceTests: XCTestCase {
         let hash = SHA256.hash(data: Data(userID.utf8)).map { String(format: "%02x", $0) }.joined()
         let directory = root.appendingPathComponent("JapaneseSyntaxCoach/Learning", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let cacheURL = directory.appendingPathComponent("study-state-user-v1-\(hash).json")
+        let cacheURL = directory.appendingPathComponent("scene-study-state-user-v1-\(hash).json")
         try Self.studyState.write(to: cacheURL)
         let cached = try JSONDecoder().decode(StudyState.self, from: Self.studyState)
         let session = AuthSession(accessToken: "token", refreshToken: "refresh", email: "invalid-atomic@example.test", userID: userID)
@@ -147,6 +147,35 @@ final class LearningStoreAuthRaceTests: XCTestCase {
         XCTAssertNil(store.studyState)
         XCTAssertEqual(try Data(contentsOf: legacyQueue), sentinel)
         XCTAssertEqual(try Data(contentsOf: legacyCache), sentinel)
+    }
+
+    func testUpgradePreservesHistoricalProgressAndStartsSceneCourseFresh() throws {
+        let root = isolatedDirectory()
+        let files = LearningFiles(fileManager: .default, supportDirectoryOverride: root)
+        let userID = "upgrade-user"
+        let hash = SHA256.hash(data: Data(userID.utf8)).map { String(format: "%02x", $0) }.joined()
+        let key = "user-v1-" + hash
+        let retired = "shin-standard-japanese-beginner-lower"
+        let builtin = "builtin-japanese-syntax"
+        files.persist(retired, to: files.userURL(.selectedTextbook, key: key))
+        var upperProgress = LocalTextbookProgress()
+        upperProgress.lessonDone[1] = 3
+        var retiredProgress = LocalTextbookProgress()
+        retiredProgress.mistakeQuestionIds = ["old-question"]
+        files.persist([builtin: upperProgress, retired: retiredProgress], to: files.userURL(.localProgress, key: key))
+        let downloads = root.appendingPathComponent("Textbooks")
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+        let oldDownload = downloads.appendingPathComponent(retired + ".json")
+        try Data("old download".utf8).write(to: oldDownload)
+
+        let session = AuthSession(accessToken: "a", refreshToken: "r", email: "upgrade@example.test", userID: userID)
+        let auth = AuthSessionStore(service: LearningRaceAuthService(session: session))
+        let store = LearningStore(auth: auth, supportDirectory: root)
+        XCTAssertEqual(store.textbook?.id, builtin)
+        XCTAssertEqual(store.lessonAnsweredCount(for: 1), 3)
+        XCTAssertEqual(store.lessonAnsweredCount(for: 101), 0)
+        XCTAssertNil(store.nextMistakeReviewDate(pending: []))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldDownload.path))
     }
 
     func testMissingUserIDFailsClosed() async throws {

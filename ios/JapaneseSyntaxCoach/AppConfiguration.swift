@@ -2,6 +2,7 @@ import Foundation
 import Supabase
 
 enum AppConfiguration {
+    static var displayName: String { bundleValue(for: "CFBundleDisplayName") ?? "日句" }
     static let webURL = URL(string: "https://japanese-syntax-coach.vercel.app/")!
     static let authCallbackURL = URL(string: "nihongo://auth-callback")!
     static let monthlyProductID = "com.juxintong.nihongo.monthly"

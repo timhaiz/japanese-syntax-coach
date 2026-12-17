@@ -80,7 +80,7 @@ final class DualClientLabTests: XCTestCase {
 
         await store.loadStudyState()
         XCTAssertNotNil(store.studyState)
-        let question = try XCTUnwrap(store.textbook?.questions.first(where: { $0.id == "L01-Q002" }))
+        let question = try XCTUnwrap(store.textbook?.questions.first(where: { $0.id == "S101-01-T" }))
         let initialVersion = try XCTUnwrap(store.studyState?.mistakeVersion(for: question.id))
         let incorrect = LocalEvaluation(verdict: "incorrect", isCorrect: false, expectedAnswer: question.answer, feedback: "retry", errorTags: ["lab"], knowledgeTags: [])
 
@@ -140,7 +140,7 @@ final class DualClientLabTests: XCTestCase {
         defer { store.clearUserScopedData(); session.invalidateAndCancel() }
         await store.loadStudyState()
         let textbook = try XCTUnwrap(store.textbook)
-        let question = try XCTUnwrap(textbook.questions.first(where: { $0.id == "L01-Q008" }))
+        let question = try XCTUnwrap(textbook.questions.first(where: { $0.id == "S101-02-T" }))
         XCTAssertEqual(store.studyState?.mistakeVersion(for: question.id), 0)
         let incorrect = LocalEvaluation(verdict: "incorrect", isCorrect: false, expectedAnswer: question.answer, feedback: "retry", errorTags: ["lab-race"], knowledgeTags: [])
         let submission = AnswerSubmission(question: question, answer: "concurrent iOS answer", evaluation: incorrect, mode: "new")
