@@ -76,7 +76,7 @@ test('browser Cookie request races LearningStore Bearer request at the shared ga
     const start = Date.now()
     const result = await fetch('/api/record-answer', {
       method: 'POST', headers: {'content-type': 'application/json'},
-      body: JSON.stringify({textbookId:'builtin-japanese-syntax',questionId:'L01-Q008',lessonId:1,questionLimit:20,answer:'web concurrent answer',correct:false,mode:'new',errorTags:['lab-race'],knowledgeTags:[],clientRequestId:'dual-race-web',expectedMistakeVersion:0}),
+      body: JSON.stringify({textbookId:'builtin-japanese-syntax',questionId:'S101-02-T',lessonId:101,questionLimit:5,answer:'web concurrent answer',correct:false,mode:'new',errorTags:['lab-race'],knowledgeTags:[],clientRequestId:'dual-race-web',expectedMistakeVersion:0}),
     })
     return {status: result.status, start, end: Date.now()}
   })

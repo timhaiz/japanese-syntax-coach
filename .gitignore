@@ -13,5 +13,11 @@ node_modules
 data/tts/
 supabase/.temp/
 artifacts/performance-*.json
+artifacts/repro-*
+artifacts/retest-*
+artifacts/apple-review/*.png
+artifacts/apple-review/scenes-*/
+build/
+output/
 xcuserdata/
 *.xcuserstate

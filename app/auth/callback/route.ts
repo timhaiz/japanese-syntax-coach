@@ -12,10 +12,10 @@ export async function GET(request: Request) {
   const next = url.searchParams.get('next') === '/reset-password' ? '/reset-password' : '/'
 
   if (error || errorCode) {
-    const loginURL = new URL('/login', url.origin)
-    loginURL.searchParams.set('error', errorCode || error || 'auth_failed')
-    if (errorDescription) loginURL.searchParams.set('description', errorDescription)
-    return NextResponse.redirect(loginURL)
+    const fallbackURL = new URL('/', url.origin)
+    fallbackURL.searchParams.set('authError', errorCode || error || 'auth_failed')
+    if (errorDescription) fallbackURL.searchParams.set('description', errorDescription)
+    return NextResponse.redirect(fallbackURL)
   }
 
   const code = url.searchParams.get('code')
@@ -37,10 +37,10 @@ export async function GET(request: Request) {
       ? await supabase.auth.exchangeCodeForSession(code)
       : await supabase.auth.verifyOtp({ token_hash: tokenHash!, type })
     if (result.error) {
-      const loginURL = new URL('/login', url.origin)
-      loginURL.searchParams.set('error', 'callback_failed')
-      loginURL.searchParams.set('description', result.error.message)
-      return NextResponse.redirect(loginURL)
+      const fallbackURL = new URL('/', url.origin)
+      fallbackURL.searchParams.set('authError', 'callback_failed')
+      fallbackURL.searchParams.set('description', result.error.message)
+      return NextResponse.redirect(fallbackURL)
     }
   }
 

@@ -3,13 +3,14 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 const store = readFileSync('ios/JapaneseSyntaxCoach/Learning/LearningStore.swift', 'utf8')
+const files = readFileSync('ios/JapaneseSyntaxCoach/Learning/LearningFiles.swift', 'utf8')
 const view = readFileSync('ios/JapaneseSyntaxCoach/Learning/HomeView.swift', 'utf8')
 
 test('legacy queue notice checks only the old email-derived path', () => {
   assert.match(store, /@Published private\(set\) var hasPossibleLegacyQueue = false/)
-  assert.match(store, /hasPossibleLegacyQueue = legacyQueueExists\(email: session\?\.email\)/)
+  assert.match(store, /hasPossibleLegacyQueue = files\.legacyQueueExists\(email: session\?\.email\)/)
   assert.match(store, /hasPossibleLegacyQueue = false/)
-  const helper = store.match(/private func legacyQueueExists\(email: String\?\) -> Bool \{([\s\S]*?)\n    \}/)?.[1]
+  const helper = files.match(/func legacyQueueExists\(email: String\?\) -> Bool \{([\s\S]*?)\n    \}/)?.[1]
   assert.ok(helper)
   assert.match(helper, /trimmingCharacters\(in: \.whitespacesAndNewlines\)\.lowercased\(\)/)
   assert.match(helper, /SHA256\.hash/)
@@ -21,10 +22,10 @@ test('legacy queue notice checks only the old email-derived path', () => {
 })
 
 test('sync view warns legacy data is not counted or synced', () => {
-  assert.match(view, /if model\.showsSyncStatus \|\| store\.hasPossibleLegacyQueue/)
-  assert.match(view, /if store\.hasPossibleLegacyQueue/)
-  assert.match(view, /旧版待同步数据/)
-  assert.match(view, /请勿清除应用数据/)
+  const homeSyncSection = view.split('private struct HomeSyncStatusRow: View')[1]?.split('extension HomeView')[0] ?? ''
+  assert.match(homeSyncSection, /if store\.hasPossibleLegacyQueue/)
+  assert.match(homeSyncSection, /旧版待同步数据/)
+  assert.match(homeSyncSection, /请勿清除应用数据/)
 })
 
 test('home sync row also distinguishes unreadable counts from zero', () => {

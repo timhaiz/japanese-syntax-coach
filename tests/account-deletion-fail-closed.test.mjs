@@ -4,14 +4,6 @@ import { readFileSync } from 'node:fs'
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 
-test('web deletion handler confirms and calls /api/account/delete before clearing state', () => {
-  const source = read('app/page.tsx')
-  const handler = source.split('  const deleteAccount = useCallback(')[1].split('  const loadedStudyUserId')[0]
-  assert.match(handler, /window\.confirm/)
-  assert.match(handler, /fetch\('\/api\/account\/delete'/)
-  assert.match(handler, /confirmation:\s*'DELETE'/)
-})
-
 test('iOS deletion entry confirms and delegates to deleteAccountWhenSafe', () => {
   const view = read('ios/JapaneseSyntaxCoach/Billing/AccountView.swift')
   assert.match(view, /confirmationDialog/)

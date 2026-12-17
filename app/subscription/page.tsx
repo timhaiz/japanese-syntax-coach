@@ -1,11 +1,9 @@
 import type { Metadata } from 'next'
 import './subscription.css'
-import './ios.css'
-import { AppleSubscriptionControls } from '@/components/AppleSubscriptionControls'
 
 export const metadata: Metadata = {
-  title: '会员订阅 | 句型教练',
-  description: '句型教练会员订阅、自动续期、取消和恢复购买说明。',
+  title: '会员订阅｜日句',
+  description: '日句 iOS 应用会员订阅、自动续期、取消和恢复购买说明。',
 }
 
 const plans = [
@@ -14,14 +12,14 @@ const plans = [
     name: '月度会员',
     price: '$0.99',
     cadence: '每月自动续期',
-    note: 'AI 判分 · 深度分析 · VOICEVOX 语音',
+    note: 'AI 判分 · AI 深度分析',
   },
   {
     period: 'YEARLY',
     name: '年度会员',
     price: '$6.59',
     cadence: '每年自动续期',
-    note: '折合每月约 $0.55，自动续期',
+    note: 'AI 判分 · AI 深度分析',
   },
 ]
 
@@ -29,10 +27,9 @@ export default function SubscriptionPage() {
   return (
     <main className="subscription-page">
       <header className="subscription-header">
-        <a className="subscription-logo" href="/" aria-label="句型教练首页">句型教练</a>
+        <a className="subscription-logo" href="/" aria-label="日句首页">日句</a>
         <nav aria-label="主要导航">
-          <a href="/">学习</a>
-          <a href="/textbooks">教材</a>
+          <a href="/">首页</a>
           <a href="/privacy">隐私政策</a>
           <a href="/terms">用户协议</a>
           <a href="/support">支持</a>
@@ -42,11 +39,9 @@ export default function SubscriptionPage() {
       <section className="subscription-hero" aria-labelledby="subscription-title">
         <p className="subscription-kicker">JAPANESE SYNTAX COACH</p>
         <h1 id="subscription-title">会员订阅<br />使用说明</h1>
-        <p>会员可使用 AI 判分、AI 深度分析和 VOICEVOX 教材语音生成。订阅由 Apple 处理，取消和退款遵循 App Store 规则。</p>
-        <p>具体价格与当地币种折算以 App Store 购买页面展示为准。恢复购买会重新验证 Apple 交易，并将会员状态同步到当前账号。</p>
+        <p>会员可联网使用 AI 判分和 AI 深度分析。在日句 iOS 应用中打开「我的 → 订阅与购买」，即可查看方案、恢复购买或管理订阅。</p>
+        <p>订阅由 Apple 处理。当地价格、币种和续期周期以 App Store 购买页面为准。</p>
       </section>
-
-      <AppleSubscriptionControls />
 
       <section className="subscription-card subscription-plan-card" aria-labelledby="plan-heading">
         <div className="subscription-section-heading">
@@ -80,7 +75,7 @@ export default function SubscriptionPage() {
         <div className="subscription-timeline">
           <div className="subscription-timeline-item">
             <b>购买当天</b>
-            <p>确认购买后由 Apple 扣款，服务器验签确认交易后立即开通会员权益。</p>
+            <p>确认购买后由 Apple 扣款，应用会把签名交易交给服务器核验。会员状态以服务器的确认结果为准。</p>
           </div>
           <div className="subscription-timeline-item">
             <b>续期日期</b>
@@ -107,14 +102,14 @@ export default function SubscriptionPage() {
             <h3>取消方法</h3>
             <ol>
               <li><span>1</span><p>打开 iPhone 的“设置”，点击 Apple 账户。</p></li>
-              <li><span>2</span><p>进入“订阅”，选择“句型教练”。</p></li>
+              <li><span>2</span><p>进入“订阅”，选择“日句”。</p></li>
               <li><span>3</span><p>点击“取消订阅”，按 Apple 页面提示完成操作。</p></li>
             </ol>
           </div>
           <div className="subscription-deadline">
             <p>IMPORTANT</p>
             <h3>订阅周期请以<br />Apple 账户显示为准。</h3>
-            <span>删除 App 不会自动取消订阅。</span>
+            <span>删除 App 或账号不会自动取消订阅。</span>
           </div>
         </div>
       </section>
@@ -128,21 +123,19 @@ export default function SubscriptionPage() {
           </div>
         </div>
         <ul>
-          <li>订阅账单周期以 Apple 账户显示为准；会员权益持续到当前 Apple 账单周期结束。</li>
-          <li>取消后不会再产生下一周期的自动扣款。</li>
+          <li>正常取消自动续期后，会员权益持续到当前 Apple 账单周期结束。到期日期请查看 Apple 账户的订阅设置。</li>
           <li>退款由 Apple 按 App Store 规则处理。</li>
-          <li>恢复购买会重新验证 Apple 交易，并将会员状态同步到当前账号。</li>
-          <li>自定义教材及其语音只对上传者账号可见。</li>
+          <li>恢复购买会重新验证 Apple 交易，并将会员状态同步到当前账号。同步需要有效订阅，且日句账号和 Apple 账户须与购买时一致。</li>
         </ul>
       </section>
 
       <section className="subscription-help">
         <p>NEED HELP?</p>
         <h2>需要帮助？</h2>
-        <a href="/">返回学习页面 <span>→</span></a>
+        <a href="/support">查看支持与帮助 <span>→</span></a>
       </section>
 
-      <footer className="subscription-footer">© 句型教练</footer>
+      <footer className="subscription-footer">© 日句</footer>
     </main>
   )
 }
